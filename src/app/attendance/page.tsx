@@ -153,6 +153,51 @@ export default function AttendancePage() {
   const [regReason, setRegReason] = useState('');
   const [submittingReg, setSubmittingReg] = useState(false);
 
+  // Manual attendance entry (manager -> direct reports, HR -> anyone)
+  const [isManualOpen, setIsManualOpen] = useState(false);
+  const [manualEmp, setManualEmp] = useState('');
+  const [manualDate, setManualDate] = useState(format(new Date(), 'yyyy-MM-dd'));
+  const [manualStatus, setManualStatus] = useState('PRESENT');
+  const [manualIn, setManualIn] = useState('10:00');
+  const [manualOut, setManualOut] = useState('18:00');
+  const [manualReason, setManualReason] = useState('');
+  const [manualBusy, setManualBusy] = useState(false);
+  const [manualMsg, setManualMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  // People this user may mark attendance for (never themselves)
+  const markableEmployees = allEmployees.filter((e) => e.id !== user?.employee?.id);
+
+  const handleManualSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setManualBusy(true);
+    setManualMsg(null);
+    try {
+      const res = await fetch('/api/attendance/manual', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employeeId: manualEmp,
+          date: manualDate,
+          status: manualStatus,
+          checkIn: manualStatus === 'ABSENT' ? undefined : manualIn,
+          checkOut: manualStatus === 'ABSENT' ? undefined : manualOut,
+          reason: manualReason,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setManualMsg({ type: 'success', text: data.message });
+        setManualReason('');
+        await fetchAttendance();
+      } else {
+        setManualMsg({ type: 'error', text: data.error || 'Could not save' });
+      }
+    } catch (err: any) {
+      setManualMsg({ type: 'error', text: err.message });
+    } finally {
+      setManualBusy(false);
+    }
+  };
+
   // Ticking live clock
   useEffect(() => {
     setCurrentTime(new Date());
@@ -514,6 +559,21 @@ export default function AttendancePage() {
                 <FileEdit className="h-3.5 w-3.5" />
                 <span>Regularize Punch</span>
               </button>
+
+              {/* Manager / HR: mark attendance for a team member */}
+              {markableEmployees.length > 0 && (
+                <button
+                  onClick={() => {
+                    setManualMsg(null);
+                    if (!manualEmp) setManualEmp(selectedEmployeeId && selectedEmployeeId !== 'ALL' && selectedEmployeeId !== user?.employee?.id ? selectedEmployeeId : markableEmployees[0].id);
+                    setIsManualOpen(true);
+                  }}
+                  className="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-900 font-semibold text-xs rounded-xl shadow-lg flex items-center gap-1.5 transition-all"
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  <span>Mark Attendance</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1384,6 +1444,118 @@ export default function AttendancePage() {
                   )}
                 </tbody>
               </table>
+            </div>
+          </div>
+        )}
+
+        {/* Mark Attendance Modal (manager / HR) */}
+        {isManualOpen && (
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+            <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+              <div className="flex justify-between items-center border-b border-slate-100 pb-3">
+                <h3 className="font-semibold text-slate-900 text-base flex items-center gap-2">
+                  <Users className="h-5 w-5 text-emerald-600" />
+                  Mark Attendance for a Team Member
+                </h3>
+                <button onClick={() => setIsManualOpen(false)} className="p-1 hover:bg-slate-100 rounded-lg text-slate-400">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleManualSubmit} className="space-y-4 text-xs">
+                {manualMsg && (
+                  <div className={`p-3 rounded-xl border ${manualMsg.type === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-700'}`}>
+                    {manualMsg.text}
+                  </div>
+                )}
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">Employee *</label>
+                  <select
+                    required
+                    value={manualEmp}
+                    onChange={(e) => setManualEmp(e.target.value)}
+                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                  >
+                    {markableEmployees.map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.firstName} {emp.lastName} ({emp.employeeCode})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-medium text-slate-700 block mb-1">Date *</label>
+                    <input
+                      type="date"
+                      required
+                      max={format(new Date(), 'yyyy-MM-dd')}
+                      value={manualDate}
+                      onChange={(e) => setManualDate(e.target.value)}
+                      className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-medium text-slate-700 block mb-1">Status *</label>
+                    <select
+                      value={manualStatus}
+                      onChange={(e) => {
+                        setManualStatus(e.target.value);
+                        if (e.target.value === 'HALF_DAY') setManualOut('14:00');
+                        else if (manualOut === '14:00') setManualOut('18:00');
+                      }}
+                      className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                    >
+                      <option value="PRESENT">Present</option>
+                      <option value="HALF_DAY">Half day</option>
+                      <option value="WFH">Work from home</option>
+                      <option value="ON_DUTY">On duty (client visit etc.)</option>
+                      <option value="ABSENT">Absent</option>
+                    </select>
+                  </div>
+                </div>
+
+                {manualStatus !== 'ABSENT' && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="font-medium text-slate-700 block mb-1">Check-In</label>
+                      <input type="time" required value={manualIn} onChange={(e) => setManualIn(e.target.value)}
+                        className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono focus:ring-1 focus:ring-emerald-500 focus:outline-none" />
+                    </div>
+                    <div>
+                      <label className="font-medium text-slate-700 block mb-1">Check-Out</label>
+                      <input type="time" required value={manualOut} onChange={(e) => setManualOut(e.target.value)}
+                        className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono focus:ring-1 focus:ring-emerald-500 focus:outline-none" />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="font-medium text-slate-700 block mb-1">Reason *</label>
+                  <textarea
+                    rows={2}
+                    required
+                    minLength={3}
+                    value={manualReason}
+                    onChange={(e) => setManualReason(e.target.value)}
+                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-sans focus:ring-1 focus:ring-emerald-500 focus:outline-none"
+                    placeholder="e.g. Forgot to punch, was in the office all day"
+                  />
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  This entry is recorded as manually marked by you and kept in the audit log. You can go back up to 31 days.
+                </p>
+
+                <div className="flex justify-end gap-2 pt-1">
+                  <button type="button" onClick={() => setIsManualOpen(false)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium">
+                    Close
+                  </button>
+                  <button type="submit" disabled={manualBusy} className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl font-medium shadow-md shadow-emerald-600/20">
+                    {manualBusy ? 'Saving...' : 'Save Attendance'}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}
