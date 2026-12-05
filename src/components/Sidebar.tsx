@@ -85,7 +85,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { label: 'Documents & E-Sign', href: '/documents', icon: FileSignature },
     { label: 'Performance & OKRs', href: '/performance', icon: Target },
     { label: 'Expenses', href: '/expenses', icon: Receipt },
-    { label: canManageAssets ? 'Assets' : 'My Assets', href: '/assets', icon: Laptop },
+    { label: 'Assets', href: '/assets', icon: Laptop },
     {
       label: can(user, 'exit:process') ? 'Exit & Settlement' : 'Resignation',
       href: '/exit',

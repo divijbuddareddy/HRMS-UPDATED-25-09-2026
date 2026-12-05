@@ -241,7 +241,7 @@ export default function AssetsPage() {
   // ---------- Employee view: My Assets ----------
   if (!isManager) {
     return (
-      <DashboardLayout title="My Assets" subtitle="Company equipment currently issued to you">
+      <DashboardLayout title="Assets" subtitle="Company equipment currently issued to you">
         <div className="space-y-4">
           {error && <div className="p-3 rounded-xl text-xs bg-rose-50 border border-rose-200 text-rose-800">{error}</div>}
           {loading ? (
