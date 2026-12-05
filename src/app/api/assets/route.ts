@@ -10,19 +10,15 @@ export async function GET(req: NextRequest) {
     const user = await getAuthenticatedUser(req);
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    // Asset managers (HR / owner) see the whole inventory; everyone else only the assets
-    // currently assigned to them, with only their own assignment rows.
-    const isAssetManager = can(user, 'assets:manage');
-    const selfId = user.employeeId || '__none__';
+    if (!can(user, 'assets:manage')) {
+      return forbidden('Only HR or the company admin can view assets.');
+    }
 
     const assets = await prisma.asset.findMany({
-      where: isAssetManager
-        ? { tenantId: user.tenantId }
-        : { tenantId: user.tenantId, assignments: { some: { employeeId: selfId, returnedDate: null } } },
+      where: { tenantId: user.tenantId },
       include: {
         branchLocation: true,
         assignments: {
-          where: isAssetManager ? {} : { employeeId: selfId },
           include: { employee: { select: { id: true, firstName: true, lastName: true, employeeCode: true } } },
           orderBy: { assignedDate: 'desc' },
         },

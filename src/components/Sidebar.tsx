@@ -48,7 +48,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
 
   // Menu visibility follows the same capability table the API enforces (src/lib/access-policy.ts).
-  // Pages that also serve self-service (leave, expenses, payslips, documents, assets, exit ...)
+  // Pages that also serve self-service (leave, expenses, payslips, documents, exit ...)
   // stay visible to everyone; admin-only modules are shown only to roles that can use them.
   const isSuperAdmin = !!user?.roles.includes('PLATFORM_SUPER_ADMIN');
   const canManageEmployees = can(user, 'employees:manage');
@@ -85,7 +85,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { label: 'Documents & E-Sign', href: '/documents', icon: FileSignature },
     { label: 'Performance & OKRs', href: '/performance', icon: Target },
     { label: 'Expenses', href: '/expenses', icon: Receipt },
-    { label: 'Assets', href: '/assets', icon: Laptop },
+    ...(canManageAssets ? [{ label: 'Assets', href: '/assets', icon: Laptop }] : []),
     {
       label: can(user, 'exit:process') ? 'Exit & Settlement' : 'Resignation',
       href: '/exit',

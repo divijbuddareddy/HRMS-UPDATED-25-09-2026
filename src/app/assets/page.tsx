@@ -99,8 +99,13 @@ export default function AssetsPage() {
   };
 
   useEffect(() => {
-    if (user) load();
-  }, [user]);
+    if (!user) return;
+    if (!isManager) {
+      setLoading(false);
+      return;
+    }
+    load();
+  }, [user, isManager]);
 
   // A file dropped outside the drop zone would make the browser open it and leave the page
   useEffect(() => {
@@ -238,44 +243,13 @@ export default function AssetsPage() {
     URL.revokeObjectURL(url);
   };
 
-  // ---------- Employee view: My Assets ----------
+  // ---------- Restricted to Company Admin & HR ----------
   if (!isManager) {
     return (
-      <DashboardLayout title="Assets" subtitle="Company equipment currently issued to you">
-        <div className="space-y-4">
-          {error && <div className="p-3 rounded-xl text-xs bg-rose-50 border border-rose-200 text-rose-800">{error}</div>}
-          {loading ? (
-            <div className="text-sm text-slate-400">Loading…</div>
-          ) : assets.length === 0 ? (
-            <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center text-xs text-slate-400">
-              No company assets are issued to you right now.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {assets.map((a) => {
-                const cur = current(a);
-                return (
-                  <div key={a.id} className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2">
-                    <div className="flex items-start gap-3">
-                      <div className="p-2 rounded-lg bg-indigo-50 text-indigo-600">
-                        <Laptop className="h-5 w-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-sm font-semibold text-slate-900">{a.assetName}</div>
-                        <div className="text-[11px] text-slate-500 font-mono">{a.assetTag}</div>
-                      </div>
-                    </div>
-                    <div className="text-xs text-slate-600 space-y-0.5">
-                      <div>Type: {catLabel(a.category)}</div>
-                      {a.serialNumber && <div>Serial: <span className="font-mono">{a.serialNumber}</span></div>}
-                      {cur && <div>Issued: {fmtDate(cur.assignedDate)} · Condition: {cur.condition}</div>}
-                      {a.warrantyExpiry && <div>Warranty until: {fmtDate(a.warrantyExpiry)}</div>}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+      <DashboardLayout title="Assets" subtitle="Company equipment inventory">
+        <div className="bg-white p-8 rounded-2xl border border-slate-200 text-center space-y-2">
+          <div className="text-sm font-semibold text-slate-800">Access Restricted</div>
+          <p className="text-xs text-slate-500">Only Company Admin and HR can view and manage company assets.</p>
         </div>
       </DashboardLayout>
     );

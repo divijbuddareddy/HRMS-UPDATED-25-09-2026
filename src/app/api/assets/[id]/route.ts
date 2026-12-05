@@ -13,15 +13,15 @@ export async function GET(
     const user = await getAuthenticatedUser(req);
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const isAssetManager = can(user, 'assets:manage');
-    const selfId = user.employeeId || '__none__';
+    if (!can(user, 'assets:manage')) {
+      return forbidden('Only HR or the company admin can view assets.');
+    }
 
     const asset = await prisma.asset.findUnique({
       where: { id },
       include: {
         branchLocation: true,
         assignments: {
-          where: isAssetManager ? {} : { employeeId: selfId },
           include: { employee: true },
           orderBy: { assignedDate: 'desc' },
         },
@@ -29,10 +29,6 @@ export async function GET(
     });
 
     if (!asset || asset.tenantId !== user.tenantId) {
-      return NextResponse.json({ error: 'Asset not found' }, { status: 404 });
-    }
-    // Employees may only view assets currently assigned to them.
-    if (!isAssetManager && !asset.assignments.some((a) => a.returnedDate === null)) {
       return NextResponse.json({ error: 'Asset not found' }, { status: 404 });
     }
 
