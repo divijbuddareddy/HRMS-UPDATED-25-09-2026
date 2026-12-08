@@ -8,6 +8,7 @@ import { can, canCompanyWide } from '@/lib/access-policy';
 import { canSearchSkills } from '@/lib/skills';
 import {
   LayoutDashboard,
+  ShieldCheck,
   Users,
   Clock,
   CalendarCheck,
@@ -82,6 +83,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       ? [{ label: 'Employee Documents', href: '/employee-documents', icon: FolderOpen }]
       : []),
     ...(canSearchSkills(user) ? [{ label: 'Skills Directory', href: '/skills', icon: Award }] : []),
+    { label: 'Privacy & Data Protection', href: '/privacy', icon: ShieldCheck },
     { label: 'Documents & E-Sign', href: '/documents', icon: FileSignature },
     { label: 'Performance & OKRs', href: '/performance', icon: Target },
     { label: 'Expenses', href: '/expenses', icon: Receipt },
