@@ -4,9 +4,14 @@ export interface PayslipPDFData {
   companyName?: string;
   companyAddress?: string;
   companyTaxInfo?: string;
+  companyPhone?: string;
+  companyEmail?: string;
+  companyWebsite?: string;
+  logoDataUrl?: string;
   payslipNumber?: string;
   month: number;
   year: number;
+  paymentDate?: string;
   employee: {
     firstName: string;
     lastName: string;
@@ -21,7 +26,7 @@ export interface PayslipPDFData {
     uanNumber?: string;
     taxRegime?: string;
   };
-  payableDays: number;
+  payableDays?: number;
   lopDays?: number;
   totalDaysInMonth?: number;
   earningsBreakdown: Record<string, number>;
@@ -31,292 +36,191 @@ export interface PayslipPDFData {
   netSalary: number;
 }
 
-const MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December"
-];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-function numberToWordsINR(num: number): string {
-  if (num === 0) return "Zero Rupees Only";
-  const a = [
-    "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
-    "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen",
-    "Seventeen", "Eighteen", "Nineteen"
-  ];
-  const b = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+const LABELS: Record<string, string> = {
+  BASIC: "Basic Salary",
+  HRA: "House Rent Allowance",
+  SPECIAL_ALLOWANCE: "Special Allowance",
+  CONVEYANCE: "Conveyance Allowance",
+  BONUS: "Bonus / Incentive",
+  OVERTIME: "Overtime Pay",
+  PF_EE: "Provident Fund",
+  ESI_EE: "ESI",
+  PT: "Professional Tax",
+  TDS: "Income Tax (TDS)",
+};
+const label = (k: string) => LABELS[k] || k.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+const money = (v: number) => Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  function inWords(n: number): string {
-    let str = "";
-    if (n > 99) {
-      str += a[Math.floor(n / 100)] + " Hundred ";
-      n %= 100;
-    }
-    if (n > 19) {
-      str += b[Math.floor(n / 10)] + (n % 10 ? " " + a[n % 10] : "");
-    } else if (n > 0) {
-      str += a[n];
-    }
-    return str.trim();
-  }
+type RGB = [number, number, number];
+const ACCENT: RGB = [27, 172, 212];
+const HEAD: RGB = [204, 213, 255];
+const GRID: RGB = [21, 78, 160];
+const INK: RGB = [17, 17, 17];
 
-  let amount = Math.floor(num);
-  let crore = Math.floor(amount / 10000000);
-  amount %= 10000000;
-  let lakh = Math.floor(amount / 100000);
-  amount %= 100000;
-  let thousand = Math.floor(amount / 1000);
-  amount %= 1000;
-  let remainder = amount;
+export function generatePayslipPDF(d: PayslipPDFData): jsPDF {
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const W = doc.internal.pageSize.getWidth();
+  const L = 20;
+  const R = W - 20;
 
-  let res = "";
-  if (crore) res += inWords(crore) + " Crore ";
-  if (lakh) res += inWords(lakh) + " Lakh ";
-  if (thousand) res += inWords(thousand) + " Thousand ";
-  if (remainder) res += inWords(remainder);
-
-  return (res.trim() + " Rupees Only").replace(/\s+/g, " ");
-}
-
-export function generatePayslipPDF(data: PayslipPDFData): jsPDF {
-  const doc = new jsPDF({
-    orientation: "portrait",
-    unit: "mm",
-    format: "a4",
-  });
-
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 14;
-  const contentWidth = pageWidth - margin * 2;
-  let y = margin;
-
-  // 1. Header Banner Box
-  doc.setFillColor(15, 23, 42); // slate-900
-  doc.roundedRect(margin, y, contentWidth, 26, 3, 3, "F");
-
-  // Company Name
-  doc.setTextColor(255, 255, 255);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.text(data.companyName || "AI AUTOMATION LABS LLP", margin + 6, y + 8);
-
-  // Company Address / Tax
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(203, 213, 225); // slate-300
-  doc.text(
-    data.companyAddress || "100 Feet Road, Indiranagar, Bengaluru, Karnataka 560038",
-    margin + 6,
-    y + 14
-  );
-  doc.text(
-    data.companyTaxInfo || "PAN: AAACA1234F | GSTIN: 29AAACA1234F1Z5 | TAN: BLRA12345B",
-    margin + 6,
-    y + 20
-  );
-
-  // Payslip Badge
-  const monthName = MONTH_NAMES[(data.month - 1) % 12] || "Month";
-  const titleText = `PAYSLIP - ${monthName.toUpperCase()} ${data.year}`;
-  doc.setFillColor(30, 41, 59); // slate-800
-  doc.roundedRect(pageWidth - margin - 60, y + 4, 54, 18, 2, 2, "F");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.setTextColor(56, 189, 248); // cyan-400
-  doc.text(titleText, pageWidth - margin - 33, y + 11, { align: "center" });
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.5);
-  doc.setTextColor(148, 163, 184);
-  const slipNo = data.payslipNumber || `PS-${data.year}${String(data.month).padStart(2, "0")}-${data.employee.employeeCode}`;
-  doc.text(slipNo, pageWidth - margin - 33, y + 17, { align: "center" });
-
-  y += 31;
-
-  // 2. Employee & Employment Details Section
-  doc.setFillColor(248, 250, 252); // slate-50
-  doc.setDrawColor(226, 232, 240); // slate-200
-  doc.roundedRect(margin, y, contentWidth, 36, 2, 2, "FD");
-
-  doc.setFontSize(8.5);
-  const col1 = margin + 4;
-  const col2 = margin + 45;
-  const col3 = margin + contentWidth / 2 + 4;
-  const col4 = margin + contentWidth / 2 + 45;
-
-  const drawRow = (label1: string, val1: string, label2: string, val2: string, rowY: number) => {
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(71, 85, 105); // slate-600
-    doc.text(label1, col1, rowY);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(15, 23, 42); // slate-900
-    doc.text(val1 || "—", col2, rowY);
-
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(71, 85, 105);
-    doc.text(label2, col3, rowY);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(15, 23, 42);
-    doc.text(val2 || "—", col4, rowY);
+  // jsPDF reuses the text colour as fill colour, so set colours explicitly every time.
+  const fill = (c: RGB) => doc.setFillColor(c[0], c[1], c[2]);
+  const ink = (c: RGB) => doc.setTextColor(c[0], c[1], c[2]);
+  const spaced = (t: string, x: number, y: number, s: number, center = false) => {
+    const w = doc.getTextWidth(t) + s * Math.max(t.length - 1, 0);
+    doc.text(t, center ? x - w / 2 : x, y, { charSpace: s });
   };
 
-  const fullName = `${data.employee.firstName} ${data.employee.lastName}`;
-  drawRow("Employee Name:", fullName, "Payable Days:", `${data.payableDays} Days`, y + 7);
-  drawRow("Employee Code:", data.employee.employeeCode, "Bank Name:", data.employee.bankName || "HDFC Bank", y + 13.5);
-  drawRow("Designation:", data.employee.designation || "Engineer", "Account Number:", data.employee.accountNumber || "XXXXXX4321", y + 20);
-  drawRow("Department:", data.employee.department || "Engineering", "IFSC / Tax Regime:", `${data.employee.ifscCode || "HDFC0001234"} / ${data.employee.taxRegime || "NEW"}`, y + 26.5);
-  drawRow("Date of Joining:", data.employee.dateOfJoining || "01-Apr-2024", "PAN / UAN:", `${data.employee.panNumber || "ABCDE1234F"} / ${data.employee.uanNumber || "101234567890"}`, y + 33);
+  // Decorations: top-left triangle and bottom wave
+  fill(ACCENT);
+  doc.triangle(0, 0, 34, 0, 0, 34, "F");
+  fill(ACCENT);
+  doc.lines([[55, 32, 125, 2, 210, -10], [0, 40], [-210, 0]], 0, 271, [1, 1], "F", true);
 
-  y += 42;
-
-  // 3. Earnings & Deductions Tables
-  const tableWidth = (contentWidth - 6) / 2;
-  const earningsX = margin;
-  const deductionsX = margin + tableWidth + 6;
-
-  // Table Headers
-  doc.setFillColor(241, 245, 249); // slate-100
-  doc.setDrawColor(203, 213, 225);
-
-  // Earnings Header
-  doc.roundedRect(earningsX, y, tableWidth, 8, 1, 1, "FD");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8.5);
-  doc.setTextColor(15, 23, 42);
-  doc.text("EARNINGS", earningsX + 4, y + 5.5);
-  doc.text("AMOUNT (INR)", earningsX + tableWidth - 4, y + 5.5, { align: "right" });
-
-  // Deductions Header (reset fill: jsPDF shares text colour with fill)
-  doc.setFillColor(241, 245, 249);
-  doc.setDrawColor(203, 213, 225);
-  doc.roundedRect(deductionsX, y, tableWidth, 8, 1, 1, "FD");
-  doc.text("DEDUCTIONS", deductionsX + 4, y + 5.5);
-  doc.text("AMOUNT (INR)", deductionsX + tableWidth - 4, y + 5.5, { align: "right" });
-
-  y += 15;
-  const startTableY = y;
-
-  const earningsEntries = Object.entries(data.earningsBreakdown || {});
-  const deductionsEntries = Object.entries(data.deductionsBreakdown || {});
-  const maxRows = Math.max(earningsEntries.length, deductionsEntries.length, 5);
-  const rowHeight = 6.5;
-
-  for (let i = 0; i < maxRows; i++) {
-    const rowY = startTableY + i * rowHeight;
-
-    // Draw alternate background
-    if (i % 2 === 1) {
-      doc.setFillColor(248, 250, 252);
-      doc.rect(earningsX, rowY - 4, tableWidth, rowHeight, "F");
-      doc.rect(deductionsX, rowY - 4, tableWidth, rowHeight, "F");
-    }
-
-    // Earnings item
-    if (i < earningsEntries.length) {
-      const [k, v] = earningsEntries[i];
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      doc.setTextColor(51, 65, 85);
-      doc.text(k.replace(/_/g, " "), earningsX + 4, rowY);
-      doc.text(`INR ${Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, earningsX + tableWidth - 4, rowY, { align: "right" });
-    }
-
-    // Deductions item
-    if (i < deductionsEntries.length) {
-      const [k, v] = deductionsEntries[i];
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(8);
-      doc.setTextColor(51, 65, 85);
-      doc.text(k.replace(/_/g, " "), deductionsX + 4, rowY);
-      doc.text(`INR ${Number(v).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, deductionsX + tableWidth - 4, rowY, { align: "right" });
-    }
+  // Header: logo (optional) + company name + contact lines
+  let tx = L;
+  if (d.logoDataUrl) {
+    doc.addImage(d.logoDataUrl, d.logoDataUrl.startsWith("data:image/png") ? "PNG" : "JPEG", L, 13, 18, 22);
+    tx = L + 24;
   }
-
-  y = startTableY + maxRows * rowHeight + 2;
-
-  // Table Totals
-  doc.setFillColor(241, 245, 249);
-  doc.setDrawColor(203, 213, 225);
-
-  // Gross Earnings Footer
-  doc.setFillColor(241, 245, 249);
-  doc.roundedRect(earningsX, y, tableWidth, 8, 1, 1, "FD");
   doc.setFont("helvetica", "bold");
+  doc.setFontSize(22);
+  ink(INK);
+  spaced((d.companyName || "").toUpperCase(), tx, 25, 0.9);
+
+  doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
-  doc.setTextColor(15, 23, 42);
-  doc.text("Total Gross Earnings", earningsX + 4, y + 5.5);
-  doc.setTextColor(5, 150, 105); // emerald-600
-  doc.text(`INR ${Number(data.grossEarnings).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, earningsX + tableWidth - 4, y + 5.5, { align: "right" });
+  const dot = (x: number, y: number) => {
+    fill(GRID);
+    doc.circle(x, y - 1, 1.1, "F");
+  };
+  const leftC = [d.companyAddress, d.companyPhone].filter(Boolean) as string[];
+  const rightC = [d.companyEmail, d.companyWebsite].filter(Boolean) as string[];
+  leftC.forEach((t, i) => { dot(tx + 1, 32 + i * 4.8); ink(INK); doc.text(t, tx + 4, 32 + i * 4.8); });
+  rightC.forEach((t, i) => { dot(tx + 74, 32 + i * 4.8); ink(INK); doc.text(t, tx + 77, 32 + i * 4.8); });
 
-  // Total Deductions Footer
-  doc.setFillColor(241, 245, 249);
-  doc.setDrawColor(203, 213, 225);
-  doc.roundedRect(deductionsX, y, tableWidth, 8, 1, 1, "FD");
-  doc.setTextColor(15, 23, 42);
-  doc.text("Total Deductions", deductionsX + 4, y + 5.5);
-  doc.setTextColor(225, 29, 72); // rose-600
-  doc.text(`INR ${Number(data.totalDeductions).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, deductionsX + tableWidth - 4, y + 5.5, { align: "right" });
+  doc.setDrawColor(INK[0], INK[1], INK[2]);
+  doc.setLineWidth(1);
+  doc.line(tx, 43, R - 8, 43);
 
-  y += 14;
-
-  // 4. Net Salary Callout Banner
-  doc.setFillColor(236, 253, 245); // emerald-50
-  doc.setDrawColor(167, 243, 208); // emerald-200
-  doc.roundedRect(margin, y, contentWidth, 20, 2, 2, "FD");
-
+  // Title
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(9);
-  doc.setTextColor(6, 95, 70); // emerald-800
-  doc.text("NET TAKE-HOME SALARY:", margin + 6, y + 8);
+  doc.setFontSize(15);
+  ink(INK);
+  spaced("EMPLOYEE PAY SLIP", W / 2, 56, 1.2, true);
 
-  doc.setFontSize(13);
-  doc.setTextColor(4, 120, 87); // emerald-700
-  doc.text(`INR ${Number(data.netSalary).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, margin + 62, y + 8.5);
+  // Employee details
+  const e = d.employee;
+  const details: [string, string][] = [
+    ["Period", `${MONTHS[(d.month - 1) % 12]} ${d.year}`],
+    ["Employee Name", `${e.firstName} ${e.lastName}`.trim()],
+    ["Position", e.designation || "-"],
+    ["Employee ID", e.employeeCode || "-"],
+    ["Department", e.department || "-"],
+  ];
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  let y = 68;
+  details.forEach(([k, v], i) => {
+    ink(INK);
+    doc.text(k, L, y + i * 5.4, { charSpace: 0.3 });
+    doc.text(":", L + 38, y + i * 5.4);
+    doc.text(v, L + 41, y + i * 5.4, { charSpace: 0.3 });
+  });
+  y += details.length * 5.4 + 3;
 
-  // Amount in Words
-  doc.setFont("helvetica", "italic");
-  doc.setFontSize(7.5);
-  doc.setTextColor(51, 65, 85);
-  doc.text(`Amount in Words: ${numberToWordsINR(data.netSalary)}`, margin + 6, y + 15);
+  // Tables
+  const gap = 2;
+  const tw = (R - L - gap) / 2;
+  const aw = 29;
+  const lw = tw - aw;
+  const earn = Object.entries(d.earningsBreakdown || {});
+  const ded = Object.entries(d.deductionsBreakdown || {});
+  const rows = Math.max(earn.length, ded.length, 6);
+  const rh = rows > 8 ? 8 : 11;
+  const hh = 16;
 
-  y += 26;
+  doc.setDrawColor(GRID[0], GRID[1], GRID[2]);
+  doc.setLineWidth(0.5);
+  const box = (x: number, by: number, w: number, h: number, filled = false) => {
+    if (filled) { fill(HEAD); doc.rect(x, by, w, h, "FD"); } else doc.rect(x, by, w, h, "S");
+  };
 
-  // 5. Statutory & Employer Note
-  doc.setFillColor(248, 250, 252);
-  doc.setDrawColor(226, 232, 240);
-  doc.roundedRect(margin, y, contentWidth, 16, 2, 2, "FD");
+  const table = (x: number, title: string, items: [string, number][], totalLabel: string, total: number) => {
+    let ty = y;
+    box(x, ty, lw, hh, true);
+    box(x + lw, ty, aw, hh, true);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(10.5);
+    ink(INK);
+    spaced(title, x + lw / 2, ty + hh / 2 + 1.5, 1, true);
+    spaced("Amount", x + lw + aw / 2, ty + hh / 2 - 1, 1, true);
+    spaced("(INR)", x + lw + aw / 2, ty + hh / 2 + 3.8, 1, true);
+    ty += hh;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(10);
+    for (let i = 0; i < rows; i++) {
+      box(x, ty, lw, rh);
+      box(x + lw, ty, aw, rh);
+      if (items[i]) {
+        ink(INK);
+        doc.text(label(items[i][0]), x + 3, ty + rh / 2 + 1.4, { maxWidth: lw - 5 });
+        doc.text(money(items[i][1]), x + tw - 3, ty + rh / 2 + 1.4, { align: "right" });
+      }
+      ty += rh;
+    }
+    box(x, ty, lw, rh);
+    box(x + lw, ty, aw, rh);
+    doc.setFont("helvetica", "bold");
+    ink(INK);
+    doc.text(totalLabel, x + 3, ty + rh / 2 + 1.4);
+    doc.text(money(total), x + tw - 3, ty + rh / 2 + 1.4, { align: "right" });
+    return ty + rh;
+  };
 
+  table(L, "Earning", earn, "Gross Income Total", d.grossEarnings);
+  const bottom = table(L + tw + gap, "Deductions", ded, "Total Deductions", d.totalDeductions);
+
+  // Net salary box
+  const nx = L + tw + gap;
+  y = bottom + 3;
+  box(nx, y, lw, rh, true);
+  box(nx + lw, y, aw, rh, true);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.5);
-  doc.setTextColor(71, 85, 105);
-  doc.text("STATUTORY & TAX COMPLIANCE SUMMARY:", margin + 4, y + 5);
+  doc.setFontSize(10.5);
+  ink(INK);
+  doc.text("Net Salary", nx + 3, y + rh / 2 + 1.4);
+  doc.text(money(d.netSalary), nx + tw - 3, y + rh / 2 + 1.4, { align: "right" });
 
+  // Payment details + signatures
+  y += rh + 13;
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.5);
-  doc.setTextColor(100, 116, 139);
-  const pfContribution = data.deductionsBreakdown["PF_EE"] || 0;
-  const ptContribution = data.deductionsBreakdown["PT"] || 0;
-  const tdsContribution = data.deductionsBreakdown["TDS"] || 0;
-  doc.text(
-    `EPF Deducted: INR ${pfContribution.toLocaleString("en-IN")} | Professional Tax (PT): INR ${ptContribution.toLocaleString("en-IN")} | TDS / Income Tax: INR ${tdsContribution.toLocaleString("en-IN")}`,
-    margin + 4,
-    y + 11
-  );
+  doc.setFontSize(10);
+  const name = `${e.firstName} ${e.lastName}`.trim();
+  const rowsP: [string, string[]][] = [
+    ["Payment Method", [e.bankName ? `${e.bankName} - ${name}` : "Bank Transfer", ...(e.accountNumber ? [`A/c No. ${e.accountNumber}`] : [])]],
+  ];
+  if (d.paymentDate) rowsP.push(["Payment Date", [d.paymentDate]]);
+  rowsP.forEach(([k, lines]) => {
+    ink(INK);
+    doc.text(k, L, y, { charSpace: 0.3 });
+    doc.text(":", L + 54, y);
+    lines.forEach((t, j) => doc.text(t, L + 57, y + j * 5.2, { charSpace: 0.3 }));
+    y += lines.length * 5.2 + 3;
+  });
 
-  y += 22;
-
-  // 6. Sign-off & System Generation Seal
-  doc.setDrawColor(203, 213, 225);
-  doc.setLineDashPattern([1, 1], 0);
-  doc.line(margin, y, margin + contentWidth, y);
-  doc.setLineDashPattern([], 0);
-
-  y += 5;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(7);
-  doc.setTextColor(148, 163, 184);
-  doc.text("This is a computer-generated salary document and does not require a physical signature.", margin, y);
-  doc.text("Generated by AI Automation Labs HRMS Enterprise Engine", margin + contentWidth, y, { align: "right" });
+  y += 6;
+  doc.setDrawColor(120, 120, 120);
+  doc.setLineWidth(0.3);
+  ["HR Signature", "Employee Signature"].forEach((k, i) => {
+    const sy = y + i * 15;
+    ink(INK);
+    doc.text(k, L, sy, { charSpace: 0.3 });
+    doc.text(":", L + 54, sy);
+    doc.line(L + 60, sy + 1, L + 110, sy + 1);
+  });
 
   return doc;
 }
@@ -324,6 +228,5 @@ export function generatePayslipPDF(data: PayslipPDFData): jsPDF {
 export function downloadPayslipPDF(data: PayslipPDFData) {
   const doc = generatePayslipPDF(data);
   const monthStr = String(data.month).padStart(2, "0");
-  const fileName = `Payslip_${data.employee.employeeCode}_${monthStr}_${data.year}.pdf`;
-  doc.save(fileName);
+  doc.save(`Payslip_${data.employee.employeeCode}_${monthStr}_${data.year}.pdf`);
 }

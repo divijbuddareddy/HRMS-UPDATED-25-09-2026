@@ -45,10 +45,15 @@ export async function GET(
     const earningsBreakdown = JSON.parse(payslip.payrollItem?.earningsBreakdown || "{}");
     const deductionsBreakdown = JSON.parse(payslip.payrollItem?.deductionsBreakdown || "{}");
 
+    // Real company / employee data only; no sample fallbacks.
+    const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
+    const entity = payslip.employee.legalEntity;
+    const branch = payslip.employee.branchLocation;
     const pdfDoc = generatePayslipPDF({
-      companyName: payslip.employee.legalEntity?.name || "AI AUTOMATION LABS LLP",
-      companyAddress: payslip.employee.branchLocation ? `${payslip.employee.branchLocation.city}, ${payslip.employee.branchLocation.state}, ${payslip.employee.branchLocation.country}` : "100 Feet Road, Indiranagar, Bengaluru, Karnataka 560038",
-      companyTaxInfo: `PAN: ${payslip.employee.legalEntity?.pan || "AAACA1234F"} | GSTIN: ${payslip.employee.legalEntity?.gstin || "29AAACA1234F1Z5"} | CIN: ${payslip.employee.legalEntity?.cin || "U72200KA2024PTC188899"}`,
+      companyName: entity?.name || tenant?.name || "",
+      companyAddress:
+        entity?.registeredAddress ||
+        (branch ? [branch.city, branch.state, branch.country].filter(Boolean).join(", ") : undefined),
       payslipNumber: payslip.payslipNumber,
       month: payslip.month,
       year: payslip.year,
@@ -59,11 +64,11 @@ export async function GET(
         designation: payslip.employee.designation?.title,
         department: payslip.employee.department?.name,
         dateOfJoining: payslip.employee.joiningDate ? new Date(payslip.employee.joiningDate).toLocaleDateString("en-IN") : undefined,
-        bankName: payslip.employee.bank?.bankName || "HDFC Bank",
-        accountNumber: payslip.employee.bank?.accountNumber ? `XXXXXX${payslip.employee.bank.accountNumber.slice(-4)}` : "XXXXXX4321",
-        ifscCode: payslip.employee.bank?.ifscCode || "HDFC0001234",
-        panNumber: payslip.employee.identity?.panNumber || "ABCDE1234F",
-        uanNumber: payslip.employee.identity?.uanNumber || "101234567890",
+        bankName: payslip.employee.bank?.bankName || undefined,
+        accountNumber: payslip.employee.bank?.accountNumber ? `XXXXXX${payslip.employee.bank.accountNumber.slice(-4)}` : undefined,
+        ifscCode: payslip.employee.bank?.ifscCode || undefined,
+        panNumber: payslip.employee.identity?.panNumber || undefined,
+        uanNumber: payslip.employee.identity?.uanNumber || undefined,
         taxRegime: payslip.payrollItem?.taxRegime || "NEW",
       },
       payableDays: payslip.payableDays,

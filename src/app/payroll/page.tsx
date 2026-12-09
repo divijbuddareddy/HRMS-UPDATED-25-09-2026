@@ -135,13 +135,30 @@ export default function PayrollPage() {
   // Payslip modal
   const [viewPayslip, setViewPayslip] = useState<any | null>(null);
 
-  const handleDownloadPDF = (item: any) => {
+  const handleDownloadPDF = async (item: any) => {
+    // Generated payslips are rendered on the server, which has the real company, bank and PAN data.
+    if (item.payslip?.id) {
+      try {
+        const res = await fetch(`/api/payroll/payslips/${item.payslip.id}/download`);
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Download failed');
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Payslip_${item.employee?.employeeCode || 'employee'}_${String(selectedRun?.cycle?.month || runMonth).padStart(2, '0')}_${selectedRun?.cycle?.year || runYear}.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (err: any) {
+        alert(err.message || 'Download failed');
+      }
+      return;
+    }
+
+    // Draft runs (no payslip yet): preview PDF from the run data, without sample fallbacks.
     const earningsBreakdown = JSON.parse(item.earningsBreakdown || '{}');
     const deductionsBreakdown = JSON.parse(item.deductionsBreakdown || '{}');
     downloadPayslipPDF({
-      companyName: 'AI AUTOMATION LABS LLP',
-      companyAddress: '100 Feet Road, Indiranagar, Bengaluru, Karnataka 560038',
-      companyTaxInfo: 'PAN: AAACA1234F | GSTIN: 29AAACA1234F1Z5 | TAN: BLRA12345B',
+      companyName: user?.tenantName || '',
       payslipNumber: item.payslip?.payslipNumber || `PS-${selectedRun?.cycle?.year || runYear}${String(selectedRun?.cycle?.month || runMonth).padStart(2, '0')}-${item.employee?.employeeCode}`,
       month: selectedRun?.cycle?.month || runMonth,
       year: selectedRun?.cycle?.year || runYear,
@@ -149,17 +166,11 @@ export default function PayrollPage() {
         firstName: item.employee?.firstName || '',
         lastName: item.employee?.lastName || '',
         employeeCode: item.employee?.employeeCode || '',
-        designation: item.employee?.designation?.title || 'Engineer',
-        department: item.employee?.department?.name || 'Engineering',
-        dateOfJoining: item.employee?.dateOfJoining ? new Date(item.employee.dateOfJoining).toLocaleDateString('en-IN') : '01-Apr-2024',
-        bankName: item.employee?.bank?.bankName || 'HDFC Bank',
-        accountNumber: item.employee?.bank?.accountNumber ? `XXXXXX${item.employee.bank.accountNumber.slice(-4)}` : 'XXXXXX4321',
-        ifscCode: item.employee?.bank?.ifscCode || 'HDFC0001234',
-        panNumber: item.employee?.identity?.panNumber || 'ABCDE1234F',
-        uanNumber: item.employee?.identity?.uan || '101234567890',
-        taxRegime: item.taxRegime || 'NEW',
+        designation: item.employee?.designation?.title,
+        department: item.employee?.department?.name,
+        taxRegime: item.taxRegime,
       },
-      payableDays: item.payableDays || 30,
+      payableDays: item.payableDays,
       lopDays: item.lopDays || 0,
       earningsBreakdown,
       deductionsBreakdown,
@@ -749,9 +760,7 @@ export default function PayrollPage() {
               {/* Header */}
               <div className="flex justify-between items-start border-b border-slate-200 pb-4">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900">AI AUTOMATION LABS LLP</h2>
-                  <p className="text-xs text-slate-500">100 Feet Road, Indiranagar, Bengaluru, Karnataka 560038</p>
-                  <p className="text-xs text-slate-500 font-mono">PAN: AAACA1234F • GSTIN: 29AAACA1234F1Z5</p>
+                  <h2 className="text-xl font-bold text-slate-900">{user?.tenantName}</h2>
                 </div>
                 <div className="text-right">
                   <span className="text-xs font-bold bg-slate-100 text-slate-800 px-3 py-1 rounded-full uppercase tracking-wider block mb-1">
@@ -768,13 +777,11 @@ export default function PayrollPage() {
                 <div>
                   <div>Name: <strong>{viewPayslip.employee?.firstName} {viewPayslip.employee?.lastName}</strong></div>
                   <div>Emp Code: <strong className="font-mono">{viewPayslip.employee?.employeeCode}</strong></div>
-                  <div>Designation: <strong>{viewPayslip.employee?.designation?.title || 'Engineer'}</strong></div>
-                  <div>Department: <strong>{viewPayslip.employee?.department?.name || 'Engineering'}</strong></div>
+                  <div>Designation: <strong>{viewPayslip.employee?.designation?.title || '—'}</strong></div>
+                  <div>Department: <strong>{viewPayslip.employee?.department?.name || '—'}</strong></div>
                 </div>
                 <div>
                   <div>Payable Days: <strong className="font-mono">{viewPayslip.payableDays}</strong></div>
-                  <div>Bank Name: <strong>HDFC Bank</strong></div>
-                  <div>Account: <strong className="font-mono">XXXXXX{viewPayslip.employee?.bank?.accountNumber?.slice(-4) || '1234'}</strong></div>
                   <div>Tax Regime: <strong className="font-mono">{viewPayslip.taxRegime}</strong></div>
                 </div>
               </div>
