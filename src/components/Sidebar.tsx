@@ -32,6 +32,7 @@ import {
   Network,
   MapPin,
   Award,
+  ScanFace,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -69,6 +70,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     ...(can(user, 'org:manage') ? [{ label: 'Departments', href: '/departments', icon: Building2 }] : []),
     ...(can(user, 'org:manage') ? [{ label: 'Office Locations', href: '/office-locations', icon: MapPin }] : []),
     { label: 'Attendance', href: '/attendance', icon: Clock },
+    ...(canManageEmployees ? [{ label: 'Face Attendance', href: '/face-attendance', icon: ScanFace }] : []),
     { label: 'Leave Ledger', href: '/leave', icon: CalendarCheck },
     // Employees see their own payslips on the payroll page (runs are filtered server-side).
     { label: canManagePayroll ? 'Payroll & Tax' : 'My Payslips', href: '/payroll', icon: Banknote },

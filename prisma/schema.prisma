@@ -1559,3 +1559,120 @@ model SecurityIncident {
 
   @@index([tenantId, status])
 }
+
+// -------------------------------------------------------------
+// FACE RECOGNITION ATTENDANCE (Connector app on the client PC)
+// Employees are referenced by plain ids (no FK) so existing tables stay untouched.
+// -------------------------------------------------------------
+
+/// One-time key HR hands to the person installing the Connector. Stored hashed, valid 24 h, single use.
+model FaceSetupKey {
+  id              String    @id @default(uuid())
+  tenantId        String
+  keyHash         String    @unique
+  createdByUserId String
+  expiresAt       DateTime
+  usedAt          DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([tenantId])
+}
+
+/// A Connector installation (one client PC). The token is stored hashed; revoking it ends access at once.
+model FaceConnector {
+  id                 String    @id @default(uuid())
+  tenantId           String
+  name               String
+  tokenHash          String    @unique
+  status             String    @default("ACTIVE") // ACTIVE, REVOKED
+  appVersion         String?
+  modelVersion       String?
+  lastSeenAt         DateTime?
+  queueSize          Int       @default(0)
+  clockOffsetSeconds Float?
+  cpuPercent         Float?
+  memoryPercent      Float?
+  createdAt          DateTime  @default(now())
+  revokedAt          DateTime?
+
+  cameras FaceCamera[]
+  events  FaceEvent[]
+
+  @@index([tenantId])
+}
+
+/// Camera as the HRMS knows it: name and direction only. IP addresses and passwords never leave the client PC.
+model FaceCamera {
+  id          String    @id @default(uuid())
+  tenantId    String
+  connectorId String
+  cameraKey   String    // the Connector's own camera_id
+  name        String
+  direction   String    @default("IN") // IN, OUT, BOTH
+  managedByHr Boolean   @default(false) // true once HR edited name/direction: the Connector can no longer overwrite them
+  status      String    @default("OFFLINE") // ONLINE, OFFLINE
+  fps         Float?
+  tooDark     Boolean   @default(false)
+  lastSeenAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  connector FaceConnector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+
+  @@unique([connectorId, cameraKey])
+  @@index([tenantId])
+}
+
+/// Face templates (SFace, 128 numbers per photo). The photos themselves are never stored.
+/// A withdrawn / removed template keeps its row with deletedAt set so Connectors can be told to delete it.
+model FaceTemplate {
+  id               String    @id @default(uuid())
+  tenantId         String
+  employeeId       String
+  templatesJson    String    @default("[]") // JSON array of base64 float32[128]
+  modelVersion     String
+  photoCount       Int       @default(0)
+  enrolledByUserId String
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  @@unique([tenantId, employeeId])
+  @@index([tenantId, updatedAt])
+}
+
+/// Written consent to use the employee's face for attendance (DPDP). No consent, no template, no punch.
+model FaceConsent {
+  id               String    @id @default(uuid())
+  tenantId         String
+  employeeId       String
+  status           String    @default("GIVEN") // GIVEN, WITHDRAWN
+  consentText      String
+  givenAt          DateTime  @default(now())
+  withdrawnAt      DateTime?
+  recordedByUserId String
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([tenantId, employeeId])
+}
+
+/// Every recognition event received from a Connector. (connectorId, eventId) makes retries safe.
+model FaceEvent {
+  id           String   @id @default(uuid())
+  tenantId     String
+  connectorId  String
+  cameraKey    String
+  eventId      String
+  employeeId   String
+  direction    String   // IN, OUT
+  occurredAt   DateTime
+  confidence   Float
+  modelVersion String?
+  status       String   @default("PENDING") // PENDING (punch not yet written), SAVED
+  punchId      String?
+  createdAt    DateTime @default(now())
+
+  connector FaceConnector @relation(fields: [connectorId], references: [id], onDelete: Cascade)
+
+  @@unique([connectorId, eventId])
+  @@index([tenantId, occurredAt])
+}
