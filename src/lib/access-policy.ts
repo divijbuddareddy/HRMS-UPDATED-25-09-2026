@@ -57,6 +57,7 @@ export const ROLE_CAPABILITIES: Record<string, Capability[]> = {
     'recruitment:manage',
     'documents:manage',
     'assets:manage',
+    'payroll:manage',
   ],
   HR_ADMIN: [
     'team:view',
@@ -77,6 +78,7 @@ export const ROLE_CAPABILITIES: Record<string, Capability[]> = {
     'exit:process',
     'reports:view',
     'audit:view',
+    'payroll:manage',
   ],
   FINANCE: [
     'payroll:manage',
