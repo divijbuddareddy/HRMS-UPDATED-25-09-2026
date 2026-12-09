@@ -12,6 +12,9 @@ export interface PayslipPDFData {
   month: number;
   year: number;
   paymentDate?: string;
+  /** Optional PNG data URLs printed on the signature lines. */
+  hrSignatureDataUrl?: string | null;
+  employeeSignatureDataUrl?: string | null;
   employee: {
     firstName: string;
     lastName: string;
@@ -80,10 +83,25 @@ export function generatePayslipPDF(d: PayslipPDFData): jsPDF {
   doc.lines([[55, 32, 125, 2, 210, -10], [0, 40], [-210, 0]], 0, 271, [1, 1], "F", true);
 
   // Header: logo (optional) + company name + contact lines
+  // Dotted column on the right edge
+  fill(INK);
+  for (let i = 0; i < 13; i++) doc.circle(W - 9.5, 25 + i * 6.7, 1.25, "F");
+
   let tx = L;
   if (d.logoDataUrl) {
-    doc.addImage(d.logoDataUrl, d.logoDataUrl.startsWith("data:image/png") ? "PNG" : "JPEG", L, 13, 18, 22);
-    tx = L + 24;
+    try {
+      const fmt = d.logoDataUrl.startsWith("data:image/png") ? "PNG" : "JPEG";
+      const props = doc.getImageProperties(d.logoDataUrl);
+      const boxW = 18;
+      const boxH = 24;
+      const scale = Math.min(boxW / props.width, boxH / props.height);
+      const w = props.width * scale;
+      const h = props.height * scale;
+      doc.addImage(d.logoDataUrl, fmt, L + (boxW - w) / 2, 14 + (boxH - h) / 2, w, h);
+      tx = L + 24;
+    } catch {
+      tx = L;
+    }
   }
   doc.setFont("helvetica", "bold");
   doc.setFontSize(22);
@@ -92,14 +110,33 @@ export function generatePayslipPDF(d: PayslipPDFData): jsPDF {
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
-  const dot = (x: number, y: number) => {
+  // Small round blue icons in front of each contact line
+  const icon = (kind: "pin" | "phone" | "web" | "mail", x: number, y: number) => {
+    const cy = y - 1;
     fill(GRID);
-    doc.circle(x, y - 1, 1.1, "F");
+    doc.circle(x, cy, 1.5, "F");
+    doc.setDrawColor(255, 255, 255);
+    doc.setFillColor(255, 255, 255);
+    doc.setLineWidth(0.25);
+    if (kind === "pin") {
+      doc.circle(x, cy - 0.3, 0.55, "F");
+      doc.triangle(x - 0.45, cy, x + 0.45, cy, x, cy + 0.9, "F");
+    } else if (kind === "phone") {
+      doc.roundedRect(x - 0.45, cy - 0.85, 0.9, 1.7, 0.2, 0.2, "F");
+    } else if (kind === "web") {
+      doc.circle(x, cy, 0.85, "S");
+      doc.line(x - 0.85, cy, x + 0.85, cy);
+      doc.line(x, cy - 0.85, x, cy + 0.85);
+    } else {
+      doc.rect(x - 0.85, cy - 0.55, 1.7, 1.1, "S");
+      doc.line(x - 0.85, cy - 0.55, x, cy + 0.1);
+      doc.line(x, cy + 0.1, x + 0.85, cy - 0.55);
+    }
   };
-  const leftC = [d.companyAddress, d.companyPhone].filter(Boolean) as string[];
-  const rightC = [d.companyEmail, d.companyWebsite].filter(Boolean) as string[];
-  leftC.forEach((t, i) => { dot(tx + 1, 32 + i * 4.8); ink(INK); doc.text(t, tx + 4, 32 + i * 4.8); });
-  rightC.forEach((t, i) => { dot(tx + 74, 32 + i * 4.8); ink(INK); doc.text(t, tx + 77, 32 + i * 4.8); });
+  const leftC = ([[d.companyAddress, "pin"], [d.companyPhone, "phone"]] as const).filter(([t]) => !!t);
+  const rightC = ([[d.companyEmail, "mail"], [d.companyWebsite, "web"]] as const).filter(([t]) => !!t);
+  leftC.forEach(([t, k], i) => { icon(k, tx + 1.5, 32 + i * 4.8); ink(INK); doc.text(String(t), tx + 4.5, 32 + i * 4.8, { maxWidth: 68 }); });
+  rightC.forEach(([t, k], i) => { icon(k, tx + 74.5, 32 + i * 4.8); ink(INK); doc.text(String(t), tx + 77.5, 32 + i * 4.8); });
 
   doc.setDrawColor(INK[0], INK[1], INK[2]);
   doc.setLineWidth(1);
@@ -214,11 +251,21 @@ export function generatePayslipPDF(d: PayslipPDFData): jsPDF {
   y += 6;
   doc.setDrawColor(120, 120, 120);
   doc.setLineWidth(0.3);
-  ["HR Signature", "Employee Signature"].forEach((k, i) => {
+  ([["HR Signature", d.hrSignatureDataUrl], ["Employee Signature", d.employeeSignatureDataUrl]] as const).forEach(([k, sig], i) => {
     const sy = y + i * 15;
     ink(INK);
     doc.text(k, L, sy, { charSpace: 0.3 });
     doc.text(":", L + 54, sy);
+    if (sig) {
+      try {
+        const props = doc.getImageProperties(sig);
+        const scale = Math.min(32 / props.width, 12 / props.height);
+        doc.addImage(sig, "PNG", L + 60, sy - 9, props.width * scale, props.height * scale);
+        return;
+      } catch {
+        // fall through to a blank line
+      }
+    }
     doc.line(L + 60, sy + 1, L + 110, sy + 1);
   });
 
