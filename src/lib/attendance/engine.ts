@@ -31,7 +31,7 @@ export interface RecordPunchParams {
   tenantId: string;
   employeeId: string;
   punchType: 'CHECK_IN' | 'CHECK_OUT';
-  deviceType?: 'WEB' | 'MOBILE_GPS' | 'QR' | 'BIOMETRIC';
+  deviceType?: 'WEB' | 'MOBILE_GPS' | 'QR' | 'BIOMETRIC' | 'FACE';
   latitude?: number;
   longitude?: number;
   accuracy?: number;
