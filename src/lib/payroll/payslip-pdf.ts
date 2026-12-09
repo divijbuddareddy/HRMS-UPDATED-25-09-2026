@@ -186,12 +186,14 @@ export function generatePayslipPDF(data: PayslipPDFData): jsPDF {
   doc.text("EARNINGS", earningsX + 4, y + 5.5);
   doc.text("AMOUNT (INR)", earningsX + tableWidth - 4, y + 5.5, { align: "right" });
 
-  // Deductions Header
+  // Deductions Header (reset fill: jsPDF shares text colour with fill)
+  doc.setFillColor(241, 245, 249);
+  doc.setDrawColor(203, 213, 225);
   doc.roundedRect(deductionsX, y, tableWidth, 8, 1, 1, "FD");
   doc.text("DEDUCTIONS", deductionsX + 4, y + 5.5);
   doc.text("AMOUNT (INR)", deductionsX + tableWidth - 4, y + 5.5, { align: "right" });
 
-  y += 10;
+  y += 15;
   const startTableY = y;
 
   const earningsEntries = Object.entries(data.earningsBreakdown || {});
@@ -237,6 +239,7 @@ export function generatePayslipPDF(data: PayslipPDFData): jsPDF {
   doc.setDrawColor(203, 213, 225);
 
   // Gross Earnings Footer
+  doc.setFillColor(241, 245, 249);
   doc.roundedRect(earningsX, y, tableWidth, 8, 1, 1, "FD");
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
@@ -246,6 +249,8 @@ export function generatePayslipPDF(data: PayslipPDFData): jsPDF {
   doc.text(`INR ${Number(data.grossEarnings).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, earningsX + tableWidth - 4, y + 5.5, { align: "right" });
 
   // Total Deductions Footer
+  doc.setFillColor(241, 245, 249);
+  doc.setDrawColor(203, 213, 225);
   doc.roundedRect(deductionsX, y, tableWidth, 8, 1, 1, "FD");
   doc.setTextColor(15, 23, 42);
   doc.text("Total Deductions", deductionsX + 4, y + 5.5);
