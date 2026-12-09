@@ -5,6 +5,7 @@ import { DashboardLayout } from '@/components/DashboardLayout';
 import { useAuth } from '@/context/AuthContext';
 import { can } from '@/lib/access-policy';
 import { SalariesTab } from '@/components/payroll/SalariesTab';
+import { PayslipSettingsTab } from '@/components/payroll/PayslipSettingsTab';
 import {
   Banknote,
   Calculator,
@@ -34,7 +35,7 @@ export default function PayrollPage() {
   const [selectedRun, setSelectedRun] = useState<any | null>(null);
   const [structures, setStructures] = useState<any[]>([]);
   const [statutoryRules, setStatutoryRules] = useState<any | null>(null);
-  const [activeTab, setActiveTab] = useState<'RUNS' | 'SALARIES' | 'STRUCTURES' | 'STATUTORY'>('RUNS');
+  const [activeTab, setActiveTab] = useState<'RUNS' | 'SALARIES' | 'STRUCTURES' | 'STATUTORY' | 'PAYSLIP_SETTINGS'>('RUNS');
   const [loading, setLoading] = useState(true);
 
   // Month / year selector
@@ -324,9 +325,21 @@ export default function PayrollPage() {
             Indian Statutory Rules (EPF/ESI/PT/TDS)
           </button>
           )}
+          {canManagePayroll && (
+          <button
+            onClick={() => setActiveTab('PAYSLIP_SETTINGS')}
+            className={`px-4 py-2 text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5 ${
+              activeTab === 'PAYSLIP_SETTINGS' ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'
+            }`}
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Payslip Settings
+          </button>
+          )}
         </div>
 
         {activeTab === 'SALARIES' && canManagePayroll && <SalariesTab />}
+        {activeTab === 'PAYSLIP_SETTINGS' && canManagePayroll && <PayslipSettingsTab />}
 
         {/* Tab 1: Runs & Payslips */}
         {activeTab === 'RUNS' && (

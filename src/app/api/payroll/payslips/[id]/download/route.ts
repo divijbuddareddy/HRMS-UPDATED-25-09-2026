@@ -3,6 +3,7 @@ import { getAuthenticatedUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { can, forbidden } from "@/lib/access";
 import { generatePayslipPDF } from "@/lib/payroll/payslip-pdf";
+import { getPayslipBranding } from "@/lib/payroll/branding";
 
 export async function GET(
   req: NextRequest,
@@ -49,11 +50,40 @@ export async function GET(
     const tenant = await prisma.tenant.findUnique({ where: { id: user.tenantId }, select: { name: true } });
     const entity = payslip.employee.legalEntity;
     const branch = payslip.employee.branchLocation;
+    const branding = await getPayslipBranding(user.tenantId);
+
+    // Payment date = when the run was published (or locked); HR signature = adopted e-signature of
+    // whoever locked the run; employee signature = the employee's own adopted e-signature.
+    const run = payslip.payrollItem
+      ? await prisma.payrollRun.findUnique({
+          where: { id: payslip.payrollItem.payrollRunId },
+          select: { lockedBy: true, lockedAt: true, publishedAt: true },
+        })
+      : null;
+    const paidOn = run?.publishedAt || run?.lockedAt;
+    const hrEmployee = run?.lockedBy
+      ? await prisma.employee.findFirst({ where: { userId: run.lockedBy, tenantId: user.tenantId }, select: { id: true } })
+      : null;
+    const [hrSig, empSig] = await Promise.all([
+      hrEmployee ? prisma.adoptedSignature.findUnique({ where: { employeeId: hrEmployee.id } }) : null,
+      prisma.adoptedSignature.findUnique({ where: { employeeId: payslip.employeeId } }),
+    ]);
+
     const pdfDoc = generatePayslipPDF({
       companyName: entity?.name || tenant?.name || "",
       companyAddress:
+        branding.address ||
         entity?.registeredAddress ||
         (branch ? [branch.city, branch.state, branch.country].filter(Boolean).join(", ") : undefined),
+      companyPhone: branding.phone || undefined,
+      companyEmail: branding.email || undefined,
+      companyWebsite: branding.website || undefined,
+      logoDataUrl: branding.logoDataUrl || undefined,
+      paymentDate: paidOn
+        ? new Date(paidOn).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" })
+        : undefined,
+      hrSignatureDataUrl: hrSig?.signatureDataUrl || null,
+      employeeSignatureDataUrl: empSig?.signatureDataUrl || null,
       payslipNumber: payslip.payslipNumber,
       month: payslip.month,
       year: payslip.year,
