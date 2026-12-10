@@ -204,7 +204,8 @@ export default function DepartmentsPage() {
                             employees={employees}
                             value={d.headEmployeeId}
                             onChange={(id) => patch(d, { headEmployeeId: id })}
-                            emptyLabel="— No head —"
+                            emptyLabel="— Remove head —"
+                            unsetLabel="Assign Head"
                             describe={(e: any) => (e.departmentId === d.id ? '' : e.department?.name || 'other dept')}
                             className="w-64 max-w-full"
                           />

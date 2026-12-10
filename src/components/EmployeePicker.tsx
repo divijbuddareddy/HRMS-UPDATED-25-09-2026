@@ -17,8 +17,10 @@ interface Props {
   employees: PickerEmployee[];
   value: string | null | undefined;
   onChange: (id: string) => void;
-  /** Label for the empty choice, e.g. "— No head —". Leave out to make a choice required. */
+  /** Label for the choice that clears the selection, e.g. "— Remove head —". Shown only when something is selected. */
   emptyLabel?: string;
+  /** Button text when nobody is selected, e.g. "Assign Head". */
+  unsetLabel?: string;
   /** Extra text after a person's name in the list, e.g. their department. */
   describe?: (e: PickerEmployee) => string;
   disabled?: boolean;
@@ -32,7 +34,7 @@ const fullName = (e: PickerEmployee) => `${e.firstName || ''} ${e.lastName || ''
 
 /** A dropdown with a search box: type part of a name or employee code, then click or press Enter. */
 export function EmployeePicker({
-  employees, value, onChange, emptyLabel, describe, disabled, placeholder = 'Search name or code…', className = '',
+  employees, value, onChange, emptyLabel, unsetLabel, describe, disabled, placeholder = 'Search name or code…', className = '',
 }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -56,7 +58,7 @@ export function EmployeePicker({
   }, [employees, query]);
 
   // Options: optional empty choice first, then matching people
-  const showEmpty = !!emptyLabel && !query.trim();
+  const showEmpty = !!emptyLabel && !!value && !query.trim();
   const options: (PickerEmployee | null)[] = [...(showEmpty ? [null] : []), ...matches.slice(0, MAX_SHOWN)];
 
   function place() {
@@ -205,7 +207,7 @@ export function EmployeePicker({
         className={`flex items-center justify-between gap-2 text-left p-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs disabled:opacity-60 ${className}`}
       >
         <span className={`truncate ${selected ? 'text-slate-900' : 'text-slate-500'}`}>
-          {selected ? `${fullName(selected)} (${selected.employeeCode})` : emptyLabel || 'Select…'}
+          {selected ? `${fullName(selected)} (${selected.employeeCode})` : unsetLabel || 'Select…'}
         </span>
         <ChevronDown className="h-3.5 w-3.5 text-slate-400 shrink-0" />
       </button>
