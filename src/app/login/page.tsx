@@ -87,16 +87,18 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Work Email</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Work Email or Mobile Number</label>
               <div className="relative">
                 <Mail className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
                 <input
-                  type="email"
+                  type="text"
+                  inputMode="email"
+                  autoComplete="username"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-                  placeholder="you@automationlabs.online"
+                  placeholder="you@automationlabs.online or 98765 43210"
                 />
               </div>
             </div>

@@ -31,7 +31,7 @@ export interface UserSession {
 interface AuthContextType {
   user: UserSession | null;
   loading: boolean;
-  login: (email: string, password: string, tenantSlug?: string) => Promise<{ success: boolean; error?: string }>;
+  login: (identifier: string, password: string, tenantSlug?: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => Promise<void>;
   switchRole: (role: string) => void;
   refreshUser: () => Promise<void>;
@@ -79,12 +79,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     fetchSession();
   }, []);
 
-  const login = async (email: string, password: string, tenantSlug?: string) => {
+  // `identifier` is a work email or a mobile number
+  const login = async (identifier: string, password: string, tenantSlug?: string) => {
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, tenantSlug }),
+        body: JSON.stringify({ identifier, password, tenantSlug }),
       });
       const data = await res.json();
       if (!res.ok) {

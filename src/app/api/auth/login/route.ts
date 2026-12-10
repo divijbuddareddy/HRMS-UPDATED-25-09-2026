@@ -1,19 +1,42 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { verifyPassword, generateToken, checkRateLimit, resetRateLimit } from '@/lib/auth';
 import { createAuditLog } from '@/lib/audit';
 import { RoleName, DataScope } from '@/lib/types';
+import { parseLoginIdentifier, phoneMatches } from '@/lib/login-identifier';
+
+const userInclude = {
+  tenant: true,
+  userRoles: {
+    include: {
+      role: {
+        include: {
+          permissions: true,
+        },
+      },
+    },
+  },
+  employee: true,
+} satisfies Prisma.UserInclude;
 
 export async function POST(req: NextRequest) {
   try {
-    const { email, password, tenantSlug } = await req.json();
+    const body = await req.json();
+    // `identifier` is a work email or a mobile number; `email` is still accepted from older clients.
+    const rawIdentifier = body?.identifier ?? body?.email;
+    const { password, tenantSlug } = body ?? {};
 
-    if (!email || !password) {
-      return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
+    if (!rawIdentifier || !password) {
+      return NextResponse.json({ error: 'Email or mobile number and password are required' }, { status: 400 });
+    }
+    const identifier = parseLoginIdentifier(rawIdentifier);
+    if (identifier.kind === 'invalid') {
+      return NextResponse.json({ error: 'Enter a valid email or a 10-digit mobile number' }, { status: 400 });
     }
 
     const clientIp = req.headers.get('x-forwarded-for') || '127.0.0.1';
-    const rateLimitKey = `${clientIp}:${email}`;
+    const rateLimitKey = `${clientIp}:${identifier.kind === 'email' ? identifier.email : identifier.key}`;
     const rateCheck = checkRateLimit(rateLimitKey);
 
     if (!rateCheck.allowed) {
@@ -33,32 +56,46 @@ export async function POST(req: NextRequest) {
       tenantId = tenant.id;
     }
 
-    const candidates = await prisma.user.findMany({
-      take: 2,
-      where: {
-        email: email.toLowerCase().trim(),
-        ...(tenantId ? { tenantId } : {}),
-      },
-      include: {
-        tenant: true,
-        userRoles: {
-          include: {
-            role: {
-              include: {
-                permissions: true,
-              },
-            },
-          },
+    let candidates;
+    if (identifier.kind === 'email') {
+      candidates = await prisma.user.findMany({
+        take: 2,
+        where: {
+          email: identifier.email,
+          ...(tenantId ? { tenantId } : {}),
         },
-        employee: true,
-      },
-    });
-
-    if (candidates.length > 1) {
-      return NextResponse.json(
-        { error: 'This email is registered with more than one company. Please enter your Company ID (tenant slug).' },
-        { status: 400 }
-      );
+        include: userInclude,
+      });
+      if (candidates.length > 1) {
+        return NextResponse.json(
+          { error: 'This email is registered with more than one company. Please enter your Company ID (tenant slug).' },
+          { status: 400 }
+        );
+      }
+    } else {
+      // Phone numbers are stored in mixed formats, so compare them in code on their last 10 digits.
+      const withPhone = await prisma.user.findMany({
+        where: {
+          ...(tenantId ? { tenantId } : {}),
+          OR: [{ phone: { not: null } }, { employee: { is: { mobilePhone: { not: null } } } }],
+        },
+        select: { id: true, tenantId: true, phone: true, employee: { select: { mobilePhone: true } } },
+      });
+      const matched = withPhone.filter((u) => phoneMatches(identifier.key, u.phone, u.employee?.mobilePhone));
+      if (matched.length > 1) {
+        const companies = new Set(matched.map((u) => u.tenantId));
+        return NextResponse.json(
+          {
+            error: companies.size > 1
+              ? 'This mobile number is registered with more than one company. Please enter your Company ID (tenant slug).'
+              : 'This mobile number belongs to more than one account. Please sign in with your email.',
+          },
+          { status: 400 }
+        );
+      }
+      candidates = matched.length
+        ? await prisma.user.findMany({ where: { id: matched[0].id }, include: userInclude })
+        : [];
     }
     const user = candidates[0];
 
