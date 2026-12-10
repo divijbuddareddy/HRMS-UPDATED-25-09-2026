@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { DashboardLayout } from '@/components/DashboardLayout';
+import { EmployeePicker } from '@/components/EmployeePicker';
 import { useAuth } from '@/context/AuthContext';
 import { can } from '@/lib/access-policy';
 import { Building2, Plus, Pencil, Trash2, Users, Crown, Check, X, AlertCircle } from 'lucide-react';
@@ -198,19 +199,16 @@ export default function DepartmentsPage() {
                       <td className="py-3 px-4 text-slate-700">{d.employeeCount}</td>
                       <td className="py-3 px-4">
                         {canManage ? (
-                          <select
+                          <EmployeePicker
                             disabled={busy}
-                            value={d.headEmployeeId || ''}
-                            onChange={(e) => patch(d, { headEmployeeId: e.target.value })}
-                            className="w-64 max-w-full p-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs"
-                          >
-                            <option value="">— No head —</option>
-                            {employees.map((e) => (
-                              <option key={e.id} value={e.id}>
-                                {e.firstName} {e.lastName} ({e.employeeCode}){e.departmentId === d.id ? '' : ` · ${e.department?.name || 'other dept'}`}
-                              </option>
-                            ))}
-                          </select>
+                            employees={employees}
+                            value={d.headEmployeeId}
+                            onChange={(id) => patch(d, { headEmployeeId: id })}
+                            emptyLabel="— Remove head —"
+                            unsetLabel="Assign Head"
+                            describe={(e: any) => (e.departmentId === d.id ? '' : e.department?.name || 'other dept')}
+                            className="w-64 max-w-full"
+                          />
                         ) : d.head ? (
                           `${d.head.firstName} ${d.head.lastName}`
                         ) : (
