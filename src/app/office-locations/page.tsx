@@ -159,28 +159,34 @@ export default function OfficeLocationsPage() {
 
   const remove = async (b: Branch) => {
     const count = people[b.id] || 0;
-    if (count > 0) {
-      setMsg({
-        ok: false,
-        text: `"${b.name}" has ${count} employee${count === 1 ? '' : 's'}. Move them to another office first (Employees → Edit → Branch), then delete it.`,
-      });
+    // Where this office's employees go: another office of the same company, else any other office
+    const others = branches.filter((o) => o.id !== b.id);
+    const target = others.find((o) => o.legalEntityId === b.legalEntityId) || others[0];
+    if (count > 0 && !target) {
+      window.alert(`"${b.name}" is your only office and has ${count} employee${count === 1 ? '' : 's'}. Add another office first, then delete this one.`);
       return;
     }
-    if (!window.confirm(`Delete the office "${b.name}"?\n\nHolidays set only for this office are deleted too. This cannot be undone.`)) return;
+    const moveText = count > 0 ? `\n\nIts ${count} employee${count === 1 ? '' : 's'} will be moved to "${target!.name}". You can change anyone's office later in Employees → Edit.` : '';
+    if (!window.confirm(`Delete the office "${b.name}"?${moveText}\n\nHolidays set only for this office are deleted too. This cannot be undone.`)) return;
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch(`/api/organization/branches/${b.id}`, { method: 'DELETE' });
+      const url = `/api/organization/branches/${b.id}${target ? `?moveTo=${encodeURIComponent(target.id)}` : ''}`;
+      const res = await fetch(url, { method: 'DELETE' });
       const r = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(r.error || 'Could not delete office');
       if (editing === b.id) setEditing(null);
       const extra = [
+        r.employeesMoved ? `${r.employeesMoved} employee${r.employeesMoved === 1 ? '' : 's'} moved to ${r.movedTo?.name}` : '',
+        r.jobOpeningsMoved ? `${r.jobOpeningsMoved} job opening${r.jobOpeningsMoved === 1 ? '' : 's'} moved` : '',
         r.holidaysDeleted ? `${r.holidaysDeleted} office holiday${r.holidaysDeleted === 1 ? '' : 's'} removed` : '',
         r.assetsUnlinked ? `${r.assetsUnlinked} asset${r.assetsUnlinked === 1 ? '' : 's'} no longer linked to an office` : '',
       ].filter(Boolean);
       setMsg({ ok: true, text: `Office "${b.name}" deleted.${extra.length ? ` ${extra.join('; ')}.` : ''}` });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       await load();
     } catch (e: any) {
+      window.alert(e.message);
       setMsg({ ok: false, text: e.message });
     } finally {
       setBusy(false);
@@ -306,7 +312,7 @@ export default function OfficeLocationsPage() {
                         <button
                           onClick={() => remove(b)}
                           disabled={busy}
-                          title={people[b.id] ? 'Move this office\'s employees to another office before deleting it' : 'Delete this office'}
+                          title="Delete this office"
                           className="px-3 py-1.5 text-xs font-medium rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 disabled:opacity-50 flex items-center gap-1"
                         >
                           <Trash2 className="h-3 w-3" /> Delete

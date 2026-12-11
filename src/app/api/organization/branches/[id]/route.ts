@@ -73,10 +73,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 }
 
 /**
- * Delete an office / branch location.
- * Refused while employees (current or former) or job openings are linked to it: they need an office,
- * so HR moves them first. Holidays that apply only to this office are deleted with it (otherwise they
- * would silently become company-wide holidays). Assets kept at this office stay, without a location.
+ * Delete an office / branch location. Always deletes it.
+ * Every employee and job opening must belong to an office, so the ones linked to this office are first
+ * moved to another office: `?moveTo=<officeId>` if given, otherwise another office of the same company,
+ * otherwise any other office. Only the company's last office cannot be deleted while people are in it.
+ * Holidays that apply only to this office are deleted with it (otherwise they would silently become
+ * company-wide holidays). Assets kept at this office stay, without an office.
  */
 export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -88,31 +90,51 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const branch = await prisma.branchLocation.findFirst({ where: { id, tenantId: user.tenantId } });
     if (!branch) return NextResponse.json({ error: 'Office not found' }, { status: 404 });
 
-    const [current, former, jobs] = await Promise.all([
-      prisma.employee.count({ where: { branchLocationId: id, status: { notIn: ['EXITED', 'ARCHIVED'] } } }),
-      prisma.employee.count({ where: { branchLocationId: id, status: { in: ['EXITED', 'ARCHIVED'] } } }),
+    const [employees, jobs] = await Promise.all([
+      prisma.employee.count({ where: { branchLocationId: id } }),
       prisma.jobRequisition.count({ where: { branchLocationId: id } }),
     ]);
-    if (current || former || jobs) {
-      const parts = [
-        current ? `${current} employee${current === 1 ? '' : 's'}` : '',
-        former ? `${former} former employee${former === 1 ? '' : 's'}` : '',
-        jobs ? `${jobs} job opening${jobs === 1 ? '' : 's'}` : '',
-      ].filter(Boolean);
-      return NextResponse.json(
-        {
-          error: `“${branch.name}” can't be deleted: ${parts.join(', ')} ${parts.length === 1 && (current + former + jobs) === 1 ? 'is' : 'are'} linked to it. Move them to another office first (Employees → Edit → Branch).`,
-          linked: { employees: current, formerEmployees: former, jobOpenings: jobs },
-        },
-        { status: 409 },
-      );
+
+    let target: { id: string; name: string; legalEntityId: string } | null = null;
+    if (employees || jobs) {
+      const others = await prisma.branchLocation.findMany({
+        where: { tenantId: user.tenantId, NOT: { id } },
+        select: { id: true, name: true, legalEntityId: true },
+        orderBy: { createdAt: 'asc' },
+      });
+      const wanted = req.nextUrl.searchParams.get('moveTo');
+      target =
+        (wanted && others.find((o) => o.id === wanted)) ||
+        others.find((o) => o.legalEntityId === branch.legalEntityId) ||
+        others[0] ||
+        null;
+      if (!target) {
+        return NextResponse.json(
+          { error: `“${branch.name}” is your only office and ${employees} employee${employees === 1 ? ' is' : 's are'} in it. Add another office first, then delete this one.` },
+          { status: 409 },
+        );
+      }
     }
 
     const result = await prisma.$transaction(async (tx) => {
+      let moved = 0;
+      if (target) {
+        // Employees moved to an office of another company also move to that company
+        const data: any = { branchLocationId: target.id };
+        if (target.legalEntityId !== branch.legalEntityId) data.legalEntityId = target.legalEntityId;
+        moved = (await tx.employee.updateMany({ where: { tenantId: user.tenantId, branchLocationId: id }, data })).count;
+        await tx.jobRequisition.updateMany({ where: { branchLocationId: id }, data: { branchLocationId: target.id } });
+      }
       const holidays = await tx.holiday.deleteMany({ where: { tenantId: user.tenantId, branchLocationId: id } });
       const assets = await tx.asset.count({ where: { branchLocationId: id } });
       await tx.branchLocation.delete({ where: { id } });
-      return { holidaysDeleted: holidays.count, assetsUnlinked: assets };
+      return {
+        employeesMoved: moved,
+        jobOpeningsMoved: target ? jobs : 0,
+        movedTo: target ? { id: target.id, name: target.name } : null,
+        holidaysDeleted: holidays.count,
+        assetsUnlinked: assets,
+      };
     });
 
     await createAuditLog({
