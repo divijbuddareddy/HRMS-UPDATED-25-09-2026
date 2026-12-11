@@ -2,6 +2,7 @@ import { prisma } from '../prisma';
 import { AuthUser } from '../types';
 import { createAuditLog } from '../audit';
 import { startOfDay, endOfDay, differenceInMinutes, parse, format, subDays } from 'date-fns';
+import { getAttendanceStartDate } from './settings';
 
 // Office hours: 10:00 AM - 6:00 PM, no grace period.
 export const DEFAULT_SHIFT = { startTime: '10:00', endTime: '18:00', graceMinutes: 0 };
@@ -248,6 +249,18 @@ export async function processDailyAttendanceRecord(
     },
   });
 
+  // Before the company's attendance start date nobody is marked ABSENT: the HRMS was not in use yet,
+  // and payroll would count those days as loss of pay. Drop a stale ABSENT record if one exists.
+  if (status === 'ABSENT') {
+    const startDate = await getAttendanceStartDate(tenantId);
+    if (startDate && dayStart < startDate) {
+      if (existingRecord && !existingRecord.isRegularized && existingRecord.status === 'ABSENT') {
+        await prisma.dailyAttendanceRecord.delete({ where: { id: existingRecord.id } });
+      }
+      return existingRecord?.isRegularized ? existingRecord : null;
+    }
+  }
+
   if (existingRecord?.isRegularized) {
     // Preserve regularized state
     return existingRecord;
@@ -418,12 +431,16 @@ export async function finalizeAttendance(daysBack = 7) {
   });
 
   let processed = 0;
+  const startDates = new Map<string, Date | null>();
   let absent = 0;
   for (const emp of employees) {
     const joined = startOfDay(emp.joiningDate);
+    if (!startDates.has(emp.tenantId)) startDates.set(emp.tenantId, await getAttendanceStartDate(emp.tenantId));
+    const companyStart = startDates.get(emp.tenantId);
     for (let i = daysBack; i >= 1; i--) {
       const day = subDays(today, i);
       if (day < joined) continue;
+      if (companyStart && day < companyStart) continue;
       const rec = await processDailyAttendanceRecord(emp.tenantId, emp.id, day);
       processed += 1;
       if (rec?.status === 'ABSENT') absent += 1;
