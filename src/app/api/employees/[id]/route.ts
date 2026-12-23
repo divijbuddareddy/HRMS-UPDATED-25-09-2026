@@ -123,6 +123,15 @@ export async function PUT(
       }
     }
 
+    let parsedJoiningDate: Date | undefined;
+    if (body.joiningDate !== undefined && body.joiningDate !== '') {
+      const d = new Date(`${String(body.joiningDate).slice(0, 10)}T00:00:00`);
+      if (Number.isNaN(d.getTime())) {
+        return NextResponse.json({ error: 'Invalid joiningDate.' }, { status: 400 });
+      }
+      parsedJoiningDate = d;
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       const emp = await tx.employee.update({
         where: { id },
@@ -137,6 +146,7 @@ export async function PUT(
           branchLocationId: body.branchLocationId ?? existing.branchLocationId,
           reportingManagerId: body.reportingManagerId !== undefined ? body.reportingManagerId : existing.reportingManagerId,
           status: body.status ?? existing.status,
+          ...(parsedJoiningDate ? { joiningDate: parsedJoiningDate } : {}),
         },
       });
 

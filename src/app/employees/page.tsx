@@ -418,6 +418,7 @@ export default function EmployeesPage() {
       designationId: emp.designationId,
       branchLocationId: emp.branchLocationId,
       status: emp.status,
+      joiningDate: emp.joiningDate ? String(emp.joiningDate).slice(0, 10) : '',
       reportingManagerId: emp.reportingManagerId || '',
       panNumber: emp.identity?.panNumber || '',
       aadhaarNumber: emp.identity?.aadhaarNumber || '',
@@ -770,6 +771,10 @@ Amit,Kapoor,amit.kapoor@yourcompany.com,,9876543210,Male,2026-01-15,${companyCod
                   <div>
                     <span className="text-slate-500 block">Reporting Manager</span>
                     <span className="font-semibold text-slate-900">{selectedEmp.reportingManager?.firstName ? `${selectedEmp.reportingManager.firstName} ${selectedEmp.reportingManager.lastName}` : 'Direct to CEO'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block">Joining Date</span>
+                    <span className="font-semibold text-slate-900">{selectedEmp.joiningDate ? format(new Date(selectedEmp.joiningDate), 'dd MMM yyyy') : '—'}</span>
                   </div>
                 </div>
 
@@ -1173,6 +1178,15 @@ Amit,Kapoor,amit.kapoor@yourcompany.com,,9876543210,Male,2026-01-15,${companyCod
                       <option value="NOTICE">NOTICE</option>
                       <option value="EXITED">EXITED</option>
                     </select>
+                  </div>
+                  <div>
+                    <label className="font-medium text-slate-700 block mb-1">Joining Date</label>
+                    <input
+                      type="date"
+                      value={editFormData.joiningDate || ''}
+                      onChange={(e) => setEditFormData({ ...editFormData, joiningDate: e.target.value })}
+                      className="w-full p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                    />
                   </div>
                   <div className="sm:col-span-2">
                     <label className="font-medium text-slate-700 block mb-1">Reporting Manager</label>

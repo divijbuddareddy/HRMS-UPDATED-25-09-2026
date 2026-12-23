@@ -45,6 +45,7 @@ export default function DashboardPage() {
   const [punching, setPunching] = useState(false);
   const [punchMessage, setPunchMessage] = useState<string | null>(null);
   const [locationCheck, setLocationCheck] = useState(0);
+  const [nextHoliday, setNextHoliday] = useState<{ name: string; date: string } | null>(null);
 
   const activeRole = user?.activeRole || 'EMPLOYEE';
   const isManagerOrAdmin = ['PLATFORM_SUPER_ADMIN', 'COMPANY_ADMIN', 'HR_ADMIN', 'HR_EXECUTIVE', 'MANAGER'].includes(activeRole);
@@ -100,6 +101,13 @@ export default function DashboardPage() {
           const eData = await empRes.json();
           setEmployeesCount(eData.employees?.length || 0);
         }
+      }
+
+      // 6. Next upcoming public holiday
+      const holRes = await fetch('/api/holidays?upcoming=true');
+      if (holRes.ok) {
+        const hData = await holRes.json();
+        setNextHoliday(hData.nextHoliday || null);
       }
     } catch (e) {
       console.error(e);
@@ -396,8 +404,17 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500 flex justify-between">
-              <span>Next Holiday: <strong>Gandhi Jayanti</strong> (02 Oct)</span>
+            <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500 flex justify-between items-center">
+              {nextHoliday ? (
+                <span>
+                  Next Holiday: <strong>{nextHoliday.name}</strong> ({format(new Date(nextHoliday.date), 'dd MMM')})
+                </span>
+              ) : (
+                <span>No upcoming holidays scheduled</span>
+              )}
+              <Link href="/holidays" className="text-emerald-600 hover:underline font-medium">
+                View all
+              </Link>
             </div>
           </div>
 

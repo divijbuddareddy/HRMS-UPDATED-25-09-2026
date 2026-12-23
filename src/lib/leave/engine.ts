@@ -44,17 +44,43 @@ const round05 = (n: number) => Math.round(n * 2) / 2;
  * Each credit has a deterministic ledger id, so calling this repeatedly (or concurrently) is safe.
  */
 export async function ensureLeaveAccruals(tenantId: string, employeeId: string, asOf: Date = new Date()) {
-  const emp = await prisma.employee.findFirst({
-    where: { id: employeeId, tenantId },
-    select: { joiningDate: true },
-  });
+  const [emp, tenant] = await Promise.all([
+    prisma.employee.findFirst({
+      where: { id: employeeId, tenantId },
+      select: { joiningDate: true },
+    }),
+    prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { settings: true },
+    }),
+  ]);
   if (!emp) return;
+
+  let accrualStart: Date | null = null;
+  if (tenant?.settings) {
+    try {
+      const parsed = JSON.parse(tenant.settings);
+      if (parsed?.leaveAccrualStartDate) {
+        const d = new Date(parsed.leaveAccrualStartDate);
+        if (!Number.isNaN(d.getTime())) {
+          accrualStart = startOfDay(d);
+        }
+      }
+    } catch {
+      // Ignore malformed tenant settings JSON
+    }
+  }
 
   const year = asOf.getFullYear();
   const yearStart = new Date(year, 0, 1);
   const joined = startOfDay(emp.joiningDate);
   if (joined > asOf) return;
-  const from = joined > yearStart ? joined : yearStart;
+  if (accrualStart && accrualStart > asOf) return;
+
+  let from = joined > yearStart ? joined : yearStart;
+  if (accrualStart && accrualStart > from) {
+    from = accrualStart;
+  }
   const fromMonth = from.getMonth();
   const toMonth = asOf.getMonth();
 
