@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
           designation: { select: { title: true } },
           salaryAssignments: {
             orderBy: { effectiveFrom: 'desc' },
-            select: { id: true, ctc: true, grossSalary: true, netSalary: true, effectiveFrom: true, effectiveTo: true, taxRegime: true, isCurrent: true, structure: { select: { name: true } } },
+            select: { id: true, ctc: true, grossSalary: true, netSalary: true, effectiveFrom: true, effectiveTo: true, taxRegime: true, isCurrent: true, structure: { select: { id: true, name: true } } },
           },
         },
         orderBy: { firstName: 'asc' },
