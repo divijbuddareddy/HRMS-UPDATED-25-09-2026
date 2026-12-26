@@ -52,6 +52,7 @@ export default function PayrollPage() {
   // Create Structure modal
   const [isCreateStructureOpen, setIsCreateStructureOpen] = useState(false);
   const [creatingStructure, setCreatingStructure] = useState(false);
+  const [editingStructureId, setEditingStructureId] = useState<string | null>(null);
   const [structureForm, setStructureForm] = useState({
     name: '',
     code: '',
@@ -96,17 +97,61 @@ export default function PayrollPage() {
     setStructureForm({ ...structureForm, components: updated });
   };
 
+  const openCreateStructure = () => {
+    setEditingStructureId(null);
+    setStructureForm({
+      name: '',
+      code: '',
+      description: '',
+      isDefault: false,
+      components: [
+        { name: 'Basic Salary', code: 'BASIC', componentType: 'EARNING', calculationType: 'FORMULA', valueOrFormula: '0.50 * CTC' },
+        { name: 'House Rent Allowance', code: 'HRA', componentType: 'EARNING', calculationType: 'FORMULA', valueOrFormula: '0.40 * BASIC' },
+        { name: 'Special Allowance', code: 'SPECIAL_ALLOWANCE', componentType: 'EARNING', calculationType: 'FORMULA', valueOrFormula: 'CTC - BASIC - HRA' },
+        { name: 'Provident Fund (Employee)', code: 'PF_EE', componentType: 'STATUTORY', calculationType: 'FORMULA', valueOrFormula: '0.12 * BASIC' },
+        { name: 'Professional Tax', code: 'PT', componentType: 'STATUTORY', calculationType: 'FORMULA', valueOrFormula: '200' },
+        { name: 'Provident Fund (Employer)', code: 'PF_ER', componentType: 'EMPLOYER_CONTRIBUTION', calculationType: 'FORMULA', valueOrFormula: '0.12 * BASIC' },
+      ],
+    });
+    setIsCreateStructureOpen(true);
+  };
+
+  const openEditStructure = (s: any) => {
+    setEditingStructureId(s.id);
+    setStructureForm({
+      name: s.name || '',
+      code: s.code || '',
+      description: s.description || '',
+      isDefault: !!s.isDefault,
+      components: (s.components || []).map((c: any) => ({
+        name: c.name,
+        code: c.code,
+        componentType: c.componentType,
+        calculationType: c.calculationType,
+        valueOrFormula: c.valueOrFormula,
+      })),
+    });
+    setIsCreateStructureOpen(true);
+  };
+
+  const closeStructureModal = () => {
+    setIsCreateStructureOpen(false);
+    setEditingStructureId(null);
+  };
+
   const handleCreateStructure = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreatingStructure(true);
     try {
-      const res = await fetch('/api/payroll/structures', {
-        method: 'POST',
+      const isEdit = !!editingStructureId;
+      const res = await fetch(isEdit ? `/api/payroll/structures?id=${encodeURIComponent(editingStructureId as string)}` : '/api/payroll/structures', {
+        method: isEdit ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(structureForm),
       });
       if (res.ok) {
         setIsCreateStructureOpen(false);
+        setEditingStructureId(null);
         setStructureForm({
           name: '',
           code: '',
@@ -124,7 +169,7 @@ export default function PayrollPage() {
         await fetchPayroll();
       } else {
         const d = await res.json();
-        alert(d.error || 'Failed to create salary structure');
+        alert(d.error || `Failed to ${editingStructureId ? 'update' : 'create'} salary structure`);
       }
     } catch (err: any) {
       alert(err.message);
@@ -570,7 +615,7 @@ export default function PayrollPage() {
                 </p>
               </div>
               <button
-                onClick={() => setIsCreateStructureOpen(true)}
+                onClick={openCreateStructure}
                 className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-sm shadow-emerald-600/20 flex items-center gap-1.5 transition-all shrink-0"
               >
                 <Plus className="h-4 w-4" />
@@ -590,6 +635,14 @@ export default function PayrollPage() {
                       <span className="text-xs bg-emerald-50 text-emerald-700 font-bold px-2.5 py-1 rounded-full border border-emerald-200">
                         Default Template
                       </span>
+                    )}
+                    {canManagePayroll && (
+                      <button
+                        onClick={() => openEditStructure(s)}
+                        className="text-xs text-indigo-600 hover:bg-indigo-50 font-bold px-2.5 py-1 rounded-full border border-indigo-200"
+                      >
+                        Edit
+                      </button>
                     )}
                     {canManagePayroll && !s.isDefault && (
                       <button
@@ -905,14 +958,14 @@ export default function PayrollPage() {
                     <FileSpreadsheet className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-slate-900 text-lg">Create New Salary Structure</h3>
+                    <h3 className="font-bold text-slate-900 text-lg">{editingStructureId ? 'Edit Salary Structure' : 'Create New Salary Structure'}</h3>
                     <p className="text-xs text-slate-500">
                       Configure custom CTC component formulas, deductions, and statutory compliance rules
                     </p>
                   </div>
                 </div>
                 <button
-                  onClick={() => setIsCreateStructureOpen(false)}
+                  onClick={closeStructureModal}
                   className="p-1.5 hover:bg-slate-100 rounded-xl text-slate-400 hover:text-slate-700 transition-colors"
                 >
                   <X className="h-5 w-5" />
@@ -1105,7 +1158,7 @@ export default function PayrollPage() {
                 <div className="flex justify-end gap-2 pt-4 border-t border-slate-100">
                   <button
                     type="button"
-                    onClick={() => setIsCreateStructureOpen(false)}
+                    onClick={closeStructureModal}
                     className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-medium"
                   >
                     Cancel
@@ -1115,7 +1168,7 @@ export default function PayrollPage() {
                     disabled={creatingStructure}
                     className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-sm shadow-emerald-600/20 disabled:opacity-50 flex items-center gap-1.5"
                   >
-                    {creatingStructure ? 'Saving...' : 'Create Salary Structure'}
+                    {creatingStructure ? 'Saving...' : editingStructureId ? 'Save Changes' : 'Create Salary Structure'}
                   </button>
                 </div>
               </form>
