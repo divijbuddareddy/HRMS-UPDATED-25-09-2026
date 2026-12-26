@@ -230,6 +230,21 @@ export default function PayrollPage() {
     }
   };
 
+  const handleDeleteStructure = async (s: any) => {
+    if (!window.confirm(`Delete the salary structure "${s.name}"? This cannot be undone.`)) return;
+    try {
+      const res = await fetch(`/api/payroll/structures?id=${encodeURIComponent(s.id)}`, { method: 'DELETE' });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(d.error || 'Failed to delete salary structure');
+        return;
+      }
+      await fetchPayroll();
+    } catch (e: any) {
+      alert(e.message);
+    }
+  };
+
   const handleAction = async (action: 'APPROVE' | 'LOCK' | 'PUBLISH') => {
     if (!selectedRun) return;
     try {
@@ -570,11 +585,21 @@ export default function PayrollPage() {
                     <h3 className="font-bold text-slate-900 text-base">{s.name}</h3>
                     <p className="text-xs text-slate-500 font-mono">Code: {s.code} • {s._count?.assignments || 0} Employees Assigned</p>
                   </div>
-                  {s.isDefault && (
-                    <span className="text-xs bg-emerald-50 text-emerald-700 font-bold px-2.5 py-1 rounded-full border border-emerald-200">
-                      Default Template
-                    </span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {s.isDefault && (
+                      <span className="text-xs bg-emerald-50 text-emerald-700 font-bold px-2.5 py-1 rounded-full border border-emerald-200">
+                        Default Template
+                      </span>
+                    )}
+                    {canManagePayroll && !s.isDefault && (
+                      <button
+                        onClick={() => handleDeleteStructure(s)}
+                        className="text-xs text-rose-600 hover:bg-rose-50 font-bold px-2.5 py-1 rounded-full border border-rose-200"
+                      >
+                        Delete
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

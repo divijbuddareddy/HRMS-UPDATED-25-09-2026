@@ -135,12 +135,20 @@ export function generatePayslipPDF(d: PayslipPDFData): jsPDF {
   };
   const leftC = ([[d.companyAddress, "pin"], [d.companyPhone, "phone"]] as const).filter(([t]) => !!t);
   const rightC = ([[d.companyEmail, "mail"], [d.companyWebsite, "web"]] as const).filter(([t]) => !!t);
-  leftC.forEach(([t, k], i) => { icon(k, tx + 1.5, 32 + i * 4.8); ink(INK); doc.text(String(t), tx + 4.5, 32 + i * 4.8, { maxWidth: 68 }); });
+  // Wrapped lines (e.g. a long address) push the next item down so nothing overlaps.
+  let leftY = 32;
+  leftC.forEach(([t, k]) => {
+    const lines = doc.splitTextToSize(String(t), 68) as string[];
+    icon(k, tx + 1.5, leftY);
+    ink(INK);
+    lines.forEach((ln, li) => doc.text(ln, tx + 4.5, leftY + li * 3.6));
+    leftY += (lines.length - 1) * 3.6 + 5.2;
+  });
   rightC.forEach(([t, k], i) => { icon(k, tx + 74.5, 32 + i * 4.8); ink(INK); doc.text(String(t), tx + 77.5, 32 + i * 4.8); });
 
   doc.setDrawColor(INK[0], INK[1], INK[2]);
   doc.setLineWidth(1);
-  doc.line(tx, 43, R - 8, 43);
+  doc.line(tx, 46, R - 8, 46);
 
   // Title
   doc.setFont("helvetica", "bold");

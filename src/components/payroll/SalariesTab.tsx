@@ -13,8 +13,9 @@ type Assignment = {
   effectiveTo: string | null;
   taxRegime: string;
   isCurrent: boolean;
-  structure?: { name: string } | null;
+  structure?: { id?: string; name: string } | null;
 };
+type StructureOption = { id: string; name: string; isDefault: boolean };
 type Row = {
   id: string;
   firstName: string;
@@ -39,13 +40,14 @@ EMP-2026-0002,900000,${firstOfMonth()},OLD
 
 export function SalariesTab({ onChanged }: { onChanged?: () => void }) {
   const [rows, setRows] = useState<Row[]>([]);
+  const [structures, setStructures] = useState<StructureOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [onlyMissing, setOnlyMissing] = useState(false);
 
   const [edit, setEdit] = useState<Row | null>(null);
-  const [form, setForm] = useState({ annualCtc: '', effectiveFrom: firstOfMonth(), taxRegime: 'NEW_REGIME' });
+  const [form, setForm] = useState({ annualCtc: '', effectiveFrom: firstOfMonth(), taxRegime: 'NEW_REGIME', structureId: '' });
   const [history, setHistory] = useState<Row | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [csvText, setCsvText] = useState('');
@@ -61,6 +63,7 @@ export function SalariesTab({ onChanged }: { onChanged?: () => void }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not load salaries');
       setRows(data.employees || []);
+      setStructures(data.structures || []);
       setError(null);
     } catch (e: any) {
       setError(e.message);
@@ -99,6 +102,7 @@ export function SalariesTab({ onChanged }: { onChanged?: () => void }) {
       annualCtc: r.current ? String(Math.round(r.current.ctc)) : '',
       effectiveFrom: r.current ? firstOfMonth() : format(new Date(r.joiningDate), 'yyyy-MM-dd'),
       taxRegime: r.current?.taxRegime || 'NEW_REGIME',
+      structureId: r.current?.structure?.id || '',
     });
     setFormError(null);
   };
@@ -306,6 +310,14 @@ export function SalariesTab({ onChanged }: { onChanged?: () => void }) {
                 </select>
               </Field>
             </div>
+            <Field label="Salary structure">
+              <select value={form.structureId} onChange={(e) => setForm({ ...form, structureId: e.target.value })} className="inp">
+                <option value="">Default structure</option>
+                {structures.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}{s.isDefault ? ' (default)' : ''}</option>
+                ))}
+              </select>
+            </Field>
             <p className="text-[10px] text-slate-400">
               Payroll uses the salary in force for each month. A revision from a future date only applies from that month; an entry on the same date as an existing one corrects it.
             </p>
