@@ -419,7 +419,13 @@ export async function processLeaveApproval(params: {
 
     // 2. Mark daily attendance records for interval
     const daysInterval = eachDayOfInterval({ start: req.startDate, end: req.endDate });
+    const holidays = await tx.holiday.findMany({
+      where: { tenantId: params.tenantId, date: { gte: startOfDay(req.startDate), lte: endOfDay(req.endDate) } },
+      select: { date: true },
+    });
     for (const d of daysInterval) {
+      // Weekends and holidays keep their own status: unpaid leave must not make them LOP.
+      if (isWeekend(d) || holidays.some((h) => isSameDay(h.date, d))) continue;
       const dayStart = startOfDay(d);
       const isPaid = req.leaveType.isPaid;
       await tx.dailyAttendanceRecord.upsert({

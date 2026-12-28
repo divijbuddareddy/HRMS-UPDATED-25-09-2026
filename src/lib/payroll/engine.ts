@@ -2,7 +2,7 @@ import { prisma } from '../prisma';
 import { salaryForPeriod, syncAllSalaryHistories } from './salaries';
 import { AuthUser } from '../types';
 import { createAuditLog } from '../audit';
-import { startOfMonth, endOfMonth, getDaysInMonth, startOfDay, endOfDay } from 'date-fns';
+import { startOfMonth, endOfMonth, getDaysInMonth, startOfDay, endOfDay, isSameDay } from 'date-fns';
 
 export interface IndianStatutoryConfig {
   epf: {
@@ -201,22 +201,6 @@ export async function computeEmployeePayrollItem(params: CalculateEmployeePayrol
     },
   });
 
-  // Calculate LOP & worked days
-  let lopDays = 0;
-  let workedDays = 0;
-  let paidLeaveDays = 0;
-
-  for (const rec of attendanceRecords) {
-    if (rec.status === 'LOP' || (rec.status === 'ABSENT' && !rec.isRegularized)) {
-      lopDays += 1;
-    } else if (rec.status === 'HALF_DAY') {
-      workedDays += 0.5;
-      lopDays += 0.5;
-    } else if (rec.status === 'PRESENT') {
-      workedDays += 1;
-    }
-  }
-
   // Fetch approved paid leaves in month
   const paidLeaves = await prisma.leaveRequest.findMany({
     where: {
@@ -228,6 +212,25 @@ export async function computeEmployeePayrollItem(params: CalculateEmployeePayrol
       leaveType: { isPaid: true },
     },
   });
+  // Calculate LOP & worked days
+  let lopDays = 0;
+  let workedDays = 0;
+  let paidLeaveDays = 0;
+
+  for (const rec of attendanceRecords) {
+    if (rec.status === 'LOP' || (rec.status === 'ABSENT' && !rec.isRegularized)) {
+      lopDays += 1;
+    } else if (rec.status === 'HALF_DAY') {
+      workedDays += 0.5;
+      // Paid half-day leave covers one half. The other half is LOP only if it was not attended.
+      const attended = rec.firstCheckIn && rec.lastCheckOut && rec.lastCheckOut > rec.firstCheckIn;
+      const onPaidHalfDay = paidLeaves.some((l) => l.isHalfDay && isSameDay(l.startDate, rec.date));
+      if (!(attended && onPaidHalfDay)) lopDays += 0.5;
+    } else if (rec.status === 'PRESENT') {
+      workedDays += 1;
+    }
+  }
+
   paidLeaveDays = paidLeaves.reduce((acc, l) => acc + l.totalDays, 0);
 
   // Only days the person was actually employed this month count: from the joining date
@@ -443,12 +446,22 @@ export async function executePayrollCycleRun(params: {
   let totalNet = 0;
   let totalEmployerCost = 0;
 
+  // Manually overridden items are kept as they are; recalculating must not wipe the override.
+  const overridden = new Map(
+    (await prisma.payrollItem.findMany({ where: { payrollRunId: run.id, isOverridden: true } })).map(
+      (item) => [item.employeeId, item]
+    )
+  );
+
   // Process all employees concurrently in high-performance batches (scaleable to 1000+ employees)
   const BATCH_SIZE = 25;
   for (let i = 0; i < activeEmployees.length; i += BATCH_SIZE) {
     const chunk = activeEmployees.slice(i, i + BATCH_SIZE);
     const results = await Promise.all(
       chunk.map(async (emp) => {
+        const kept = overridden.get(emp.id);
+        if (kept) return kept;
+
         const calculated = await computeEmployeePayrollItem({
           tenantId,
           employeeId: emp.id,

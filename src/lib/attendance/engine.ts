@@ -225,10 +225,11 @@ export async function processDailyAttendanceRecord(
   let status = 'ABSENT';
   if (holiday) {
     status = 'HOLIDAY';
+  } else if (isWeekend) {
+    // Weekends are never debited from leave balance, so leave spanning one must not turn it into LOP.
+    status = 'WEEK_OFF';
   } else if (approvedLeave) {
     status = approvedLeave.isHalfDay ? 'HALF_DAY' : (approvedLeave.leaveType.isPaid ? 'PRESENT' : 'LOP');
-  } else if (isWeekend) {
-    status = 'WEEK_OFF';
   } else if (firstCheckIn && lastCheckOut && lastCheckOut > firstCheckIn) {
     // Clocked in AND clocked out => present. Late arrival / early exit are flagged separately.
     status = 'PRESENT';
