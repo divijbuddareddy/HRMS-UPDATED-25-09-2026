@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { can, forbidden } from "@/lib/access";
 import { generatePayslipPDF } from "@/lib/payroll/payslip-pdf";
 import { getPayslipBranding } from "@/lib/payroll/branding";
+import { summarizeLeave } from "@/lib/payroll/payslip-leave";
 
 export async function GET(
   req: NextRequest,
@@ -69,7 +70,27 @@ export async function GET(
       prisma.adoptedSignature.findUnique({ where: { employeeId: payslip.employeeId } }),
     ]);
 
+    const monthStart = new Date(payslip.year, payslip.month - 1, 1);
+    const monthEnd = new Date(payslip.year, payslip.month, 0, 23, 59, 59, 999);
+    const [leaves, holidays] = await Promise.all([
+      prisma.leaveRequest.findMany({
+        where: {
+          tenantId: user.tenantId,
+          employeeId: payslip.employeeId,
+          status: "APPROVED",
+          startDate: { lte: monthEnd },
+          endDate: { gte: monthStart },
+        },
+        include: { leaveType: true },
+      }),
+      prisma.holiday.findMany({
+        where: { tenantId: user.tenantId, date: { gte: monthStart, lte: monthEnd } },
+        select: { date: true },
+      }),
+    ]);
+
     const pdfDoc = generatePayslipPDF({
+      leave: summarizeLeave(leaves, payslip.month, payslip.year, holidays.map((h) => h.date)),
       companyName: entity?.name || tenant?.name || "",
       companyAddress:
         branding.address ||

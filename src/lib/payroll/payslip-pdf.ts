@@ -31,6 +31,8 @@ export interface PayslipPDFData {
   };
   payableDays?: number;
   lopDays?: number;
+  /** Approved leave in the month: total days and one line per request. */
+  leave?: { total: number; entries: string[] };
   totalDaysInMonth?: number;
   earningsBreakdown: Record<string, number>;
   deductionsBreakdown: Record<string, number>;
@@ -52,6 +54,8 @@ const LABELS: Record<string, string> = {
   ESI_EE: "ESI",
   PT: "Professional Tax",
   TDS: "Income Tax (TDS)",
+  SALARY_FOR_20_DAYS: "Salary for 20 days",
+  HALF_DAY_LOP: "Half-day LOP deduction",
 };
 const label = (k: string) => LABELS[k] || k.replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
 const money = (v: number) => Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -174,7 +178,20 @@ export function generatePayslipPDF(d: PayslipPDFData): jsPDF {
     doc.text(":", L + 38, y + i * 5.4);
     doc.text(v, L + 41, y + i * 5.4, { charSpace: 0.3 });
   });
-  y += details.length * 5.4 + 3;
+  y += details.length * 5.4;
+  if (d.leave) {
+    ink(INK);
+    doc.text("Leave Taken", L, y, { charSpace: 0.3 });
+    doc.text(":", L + 38, y);
+    const lines = [`${d.leave.total} day${d.leave.total === 1 ? "" : "s"}`, ...d.leave.entries];
+    lines.forEach((t) => {
+      (doc.splitTextToSize(t, R - L - 41) as string[]).forEach((ln) => {
+        doc.text(ln, L + 41, y);
+        y += 5;
+      });
+    });
+  }
+  y += 3;
 
   // Tables
   const gap = 2;
@@ -184,7 +201,8 @@ export function generatePayslipPDF(d: PayslipPDFData): jsPDF {
   const earn = Object.entries(d.earningsBreakdown || {});
   const ded = Object.entries(d.deductionsBreakdown || {});
   const rows = Math.max(earn.length, ded.length, 6);
-  const rh = rows > 8 ? 8 : 11;
+  // Shorter rows make room for the leave lines so the page does not overflow.
+  const rh = rows > 8 || d.leave?.entries.length ? 8 : 11;
   const hh = 16;
 
   doc.setDrawColor(GRID[0], GRID[1], GRID[2]);
