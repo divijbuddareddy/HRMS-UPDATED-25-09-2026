@@ -226,7 +226,8 @@ export default function PayrollPage() {
     });
   };
 
-  const fetchPayroll = async () => {
+  // Keeps the month being viewed across refreshes; falls back to the latest run.
+  const fetchPayroll = async (selectId?: string) => {
     setLoading(true);
     try {
       const [rRes, sRes, stRes] = await Promise.all([
@@ -238,7 +239,10 @@ export default function PayrollPage() {
       if (rRes.ok) {
         const rData = await rRes.json();
         setRuns(rData.runs || []);
-        if (rData.runs?.[0]) setSelectedRun(rData.runs[0]);
+        setSelectedRun((prev: any) => {
+          const wanted = selectId ?? prev?.id;
+          return rData.runs?.find((r: any) => r.id === wanted) ?? rData.runs?.[0] ?? null;
+        });
       }
       if (sRes.ok) setStructures((await sRes.json()).structures || []);
       if (stRes.ok) setStatutoryRules(await stRes.json());
@@ -263,8 +267,7 @@ export default function PayrollPage() {
       });
       const data = await res.json();
       if (res.ok) {
-        await fetchPayroll();
-        setSelectedRun(data.run);
+        await fetchPayroll(data.run.id);
       } else {
         alert(data.error || 'Payroll calculation failed');
       }
@@ -478,6 +481,26 @@ export default function PayrollPage() {
                 </div>
               )}
             </div>
+            )}
+
+            {/* Month selector: open any earlier month's payroll / payslips */}
+            {runs.length > 0 && (
+              <div className="flex items-center gap-2 text-xs font-medium text-slate-700 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+                <label htmlFor="view-run">{canManagePayroll ? 'View payroll for:' : 'View payslip for:'}</label>
+                <select
+                  id="view-run"
+                  value={selectedRun?.id || ''}
+                  onChange={(e) => setSelectedRun(runs.find((r) => r.id === e.target.value) ?? null)}
+                  className="p-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                >
+                  {runs.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {new Date(r.cycle.year, r.cycle.month - 1, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
+                      {canManagePayroll ? ` (${r.status.toLowerCase().replace(/_/g, ' ')})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
             )}
 
             {/* Run Financial Summary Cards */}
