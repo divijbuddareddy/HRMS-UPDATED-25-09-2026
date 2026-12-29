@@ -2,6 +2,7 @@ import { prisma } from '../prisma';
 import { salaryForPeriod, syncAllSalaryHistories } from './salaries';
 import { AuthUser } from '../types';
 import { createAuditLog } from '../audit';
+import { emailPayslips } from './payslip-email';
 import { startOfMonth, endOfMonth, getDaysInMonth, startOfDay, endOfDay, isSameDay } from 'date-fns';
 
 export interface IndianStatutoryConfig {
@@ -780,6 +781,34 @@ export async function lockAndPublishPayrollRun(params: {
       entityId: run.id,
       afterState: { status: finalStatus, totalEmployees: run.items.length },
     });
+
+    // Email once, when the run is first locked or published. Runs in the background so the
+    // screen does not wait for the mail.
+    const emailed = await prisma.auditLog.findFirst({
+      where: { tenantId: params.tenantId, action: 'PAYSLIP_EMAILS_SENT', entityId: run.id },
+      select: { id: true },
+    });
+    if (!emailed && !['LOCKED', 'PUBLISHED'].includes(run.status)) {
+      void emailPayslips({
+        tenantId: params.tenantId,
+        month: run.cycle.month,
+        year: run.cycle.year,
+        employeeIds: run.items.map((i) => i.employeeId),
+      })
+        .then(async (mail) => {
+          if (!mail.sent && !mail.failed) return;
+          await createAuditLog({
+            tenantId: params.tenantId,
+            actorId: params.actor.userId,
+            actorRole: params.actor.roles[0] || 'FINANCE',
+            action: 'PAYSLIP_EMAILS_SENT',
+            entityType: 'PAYROLL_RUN',
+            entityId: run.id,
+            afterState: mail,
+          });
+        })
+        .catch((err) => console.error('Payslip email log failed:', err));
+    }
 
     return result;
   }
