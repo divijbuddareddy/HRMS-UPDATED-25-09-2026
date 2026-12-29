@@ -392,7 +392,7 @@ export default function EmployeesPage() {
 
   const copyCredentials = async () => {
     if (!credentials) return;
-    const text = `HRMS login\nLink: ${window.location.origin}/login\nCompany ID: ${user?.tenantSlug || ''}\nEmail: ${credentials.email}\nTemporary password: ${credentials.password}\nYou will be asked to set your own password after signing in.`;
+    const text = `MeritSpring login\nLink: ${window.location.origin}/login\nCompany ID: ${user?.tenantSlug || ''}\nEmail: ${credentials.email}\nTemporary password: ${credentials.password}\nYou will be asked to set your own password after signing in.`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);

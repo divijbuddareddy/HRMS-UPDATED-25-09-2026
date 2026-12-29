@@ -207,7 +207,7 @@ export function generateOfferLetterPDF(data: OfferLetterPDFData): jsPDF {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(148, 163, 184);
-  doc.text('Strictly Confidential — Generated electronically by AI Automation Labs HRMS Platform', margin, pageHeight - 5);
+  doc.text('Strictly Confidential — Generated electronically by MeritSpring Platform', margin, pageHeight - 5);
   doc.text('Page 1 of 1', pageWidth - margin, pageHeight - 5, { align: 'right' });
 
   return doc;

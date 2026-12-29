@@ -23,7 +23,7 @@ export class LocationError extends Error {
 
 const MESSAGES: Record<LocationErrorCode, string> = {
   UNSUPPORTED: 'This browser cannot share your location. Please clock in from a phone or a recent version of Chrome, Edge, Safari or Firefox.',
-  INSECURE: 'Location only works on the secure (https://) address of the HRMS. Please open the HRMS using its https:// link.',
+  INSECURE: 'Location only works on the secure (https://) address of MeritSpring. Please open MeritSpring using its https:// link.',
   DENIED:
     'Location is required to clock in or out, and it is blocked for this site. Tap the lock icon next to the address bar, set Location to "Allow", then try again.',
   UNAVAILABLE: 'Your location could not be found. Turn on Location / GPS on your device, then try again.',

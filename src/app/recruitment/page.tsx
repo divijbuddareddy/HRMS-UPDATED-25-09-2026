@@ -1857,7 +1857,7 @@ export default function RecruitmentPage() {
                       We are pleased to offer you the position of <strong className="text-slate-900">{offerForm.designation || 'Software Engineer'}</strong> at AI Automation Labs. Your annual Total Cost to Company (CTC) will be <strong className="text-emerald-700">₹{parseFloat(offerForm.offeredCtc || '0').toLocaleString('en-IN')} (₹{((parseFloat(offerForm.offeredCtc) || 0) / 100000).toFixed(2)} LPA)</strong>, with a proposed joining date of <strong>{offerForm.joiningDate || 'TBD'}</strong>.
                     </p>
                     <p className="text-slate-500 text-[10px]">
-                      This offer letter will be electronically recorded in the HRMS Documents Vault with SHA-256 tamper-evident checksum verification upon dispatch.
+                      This offer letter will be electronically recorded in the MeritSpring Documents Vault with SHA-256 tamper-evident checksum verification upon dispatch.
                     </p>
                   </div>
                 </div>

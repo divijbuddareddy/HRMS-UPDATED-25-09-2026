@@ -247,13 +247,13 @@ export async function processAiCopilotQuery(req: AiQueryRequest): Promise<AiQuer
     const deptStr = departments.map((d) => `${d.name}: ${d._count.employees} employees`).join('\n• ');
 
     return {
-      answer: `**AI Automation Labs HR Overview**:\n\n• Total Active Headcount: **${totalEmp}** employees\n• Currently in Notice Period: **${noticeCount}**\n\n**Department Distribution**:\n• ${deptStr}`,
+      answer: `**MeritSpring HR Overview**:\n\n• Total Active Headcount: **${totalEmp}** employees\n• Currently in Notice Period: **${noticeCount}**\n\n**Department Distribution**:\n• ${deptStr}`,
       suggestedAction: { label: 'Manage Employees', href: '/employees' },
     };
   }
 
   // 5. Default General Assistance
   return {
-    answer: `I am your AI Automation Labs HRMS Assistant. You can ask me:\n• "What is my current leave balance?"\n• "Show my latest payslip summary and net salary"\n• "What are the upcoming company holidays?"\n• "What is our company headcount by department?" (HR Admin)`,
+    answer: `I am your MeritSpring Assistant. You can ask me:\n• "What is my current leave balance?"\n• "Show my latest payslip summary and net salary"\n• "What are the upcoming company holidays?"\n• "What is our company headcount by department?" (HR Admin)`,
   };
 }

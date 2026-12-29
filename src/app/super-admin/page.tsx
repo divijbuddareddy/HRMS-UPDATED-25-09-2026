@@ -132,7 +132,7 @@ export default function SuperAdminPage() {
 
   const copyCompanyCredentials = async () => {
     if (!createdCompany) return;
-    const text = `HRMS admin login for ${createdCompany.name}\nLink: ${window.location.origin}/login\nCompany ID: ${createdCompany.slug}\nEmail: ${createdCompany.email}\nTemporary password: ${createdCompany.password}\nYou will be asked to set your own password after signing in.`;
+    const text = `MeritSpring admin login for ${createdCompany.name}\nLink: ${window.location.origin}/login\nCompany ID: ${createdCompany.slug}\nEmail: ${createdCompany.email}\nTemporary password: ${createdCompany.password}\nYou will be asked to set your own password after signing in.`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -756,7 +756,7 @@ export default function SuperAdminPage() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. ZENDESK-8924 / JIRA-HRMS-104"
+                    placeholder="e.g. ZENDESK-8924 / JIRA-HR-104"
                     value={impersonateTicket}
                     onChange={(e) => setImpersonateTicket(e.target.value)}
                     className="w-full bg-[#141b2d] border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500"

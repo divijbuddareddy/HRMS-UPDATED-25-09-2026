@@ -12,7 +12,7 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({
-  title = 'AI Automation Labs HRMS',
+  title = 'MeritSpring',
   subtitle,
   onOpenMobileMenu,
 }) => {

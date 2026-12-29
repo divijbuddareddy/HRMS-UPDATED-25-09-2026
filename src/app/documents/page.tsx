@@ -441,7 +441,7 @@ export default function DocumentsPage() {
             </div>
 
             <p style="font-size: 13px; color: #475569; line-height: 1.6; margin-bottom: 32px;">
-              Please indicate your acceptance of this offer by signing this document electronically through the company HRMS portal before the deadline. We look forward to welcoming you to our team.
+              Please indicate your acceptance of this offer by signing this document electronically through the company MeritSpring portal before the deadline. We look forward to welcoming you to our team.
             </p>
 
             <div style="display: flex; justify-content: space-between; padding-top: 24px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #475569;">

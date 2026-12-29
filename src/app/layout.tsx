@@ -4,8 +4,8 @@ import { AuthProvider } from '@/context/AuthContext';
 import { TopProgressBar } from '@/components/TopProgressBar';
 
 export const metadata: Metadata = {
-  title: 'AI Automation Labs HRMS — Core HR & Payroll',
-  description: 'India-first, multi-tenant enterprise HRMS platform with core HR, attendance, leave ledger and statutory payroll.',
+  title: 'MeritSpring — Core HR & Payroll',
+  description: 'India-first, multi-tenant enterprise HR platform with core HR, attendance, leave ledger and statutory payroll.',
 };
 
 export default function RootLayout({

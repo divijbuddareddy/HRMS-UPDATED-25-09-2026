@@ -179,9 +179,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           <div>
             <div className="font-semibold text-sm tracking-tight text-white flex items-center gap-1.5">
-              AI Automation Labs
+              MeritSpring
             </div>
-            <div className="text-[11px] text-emerald-400 font-medium">Enterprise HRMS SaaS</div>
+            <div className="text-[11px] text-emerald-400 font-medium">HR & Payroll</div>
           </div>
         </div>
 
