@@ -17,7 +17,7 @@ export default function AICopilotPage() {
     {
       id: "1",
       sender: "AI",
-      text: "Hello! I am your AI Copilot for AI Automation Labs HRMS. I have secure, RBAC-guarded access to your organization's policies, leave balances, salary structures, tax calculators, and HR metrics. How can I assist you today?",
+      text: "Hello! I am your AI Copilot for MeritSpring. I have secure, RBAC-guarded access to your organization's policies, leave balances, salary structures, tax calculators, and HR metrics. How can I assist you today?",
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     },
   ]);
@@ -103,7 +103,7 @@ export default function AICopilotPage() {
                 AI Copilot & Policy Assistant
               </h1>
               <p className="text-[10px] sm:text-xs text-slate-400 hidden sm:block">
-                Ground truth HRMS intelligence with strict tenant-isolation and role-based data boundary
+                Ground truth HR intelligence with strict tenant-isolation and role-based data boundary
               </p>
             </div>
           </div>

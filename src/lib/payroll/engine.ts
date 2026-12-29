@@ -264,6 +264,37 @@ export async function computeEmployeePayrollItem(params: CalculateEmployeePayrol
   const deductionsBreakdown: Record<string, number> = {};
   const employerBreakdown: Record<string, number> = {};
 
+  // Companies with Tenant.settings.payrollMode = "BASIC_LOP" pay the whole monthly salary as Basic,
+  // show unpaid days as Loss of Pay, and deduct nothing else (no PF, ESI, PT or TDS).
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { settings: true } });
+  let payrollMode: string | undefined;
+  try {
+    payrollMode = JSON.parse(tenant?.settings || '{}').payrollMode;
+  } catch {
+    payrollMode = undefined;
+  }
+  if (payrollMode === 'BASIC_LOP') {
+    const basic = Math.round((monthlyCtc * Math.min(totalCalendarDays, employedDays)) / totalCalendarDays);
+    const lossOfPay = basic - Math.round(monthlyCtc * payFactor);
+    return {
+      employeeId,
+      ctc: assignment.ctc,
+      payableDays,
+      workedDays,
+      paidLeaveDays,
+      unpaidLopDays: lopDays,
+      grossEarnings: basic,
+      totalDeductions: lossOfPay,
+      netSalary: basic - lossOfPay,
+      employerCost: basic - lossOfPay,
+      earningsBreakdown: { BASIC: basic } as Record<string, number>,
+      deductionsBreakdown: { LOSS_OF_PAY: lossOfPay } as Record<string, number>,
+      employerBreakdown: {} as Record<string, number>,
+      taxRegime: (assignment.taxRegime || 'NEW_REGIME') as 'NEW_REGIME' | 'OLD_REGIME',
+      incomeTaxMonthly: 0,
+    };
+  }
+
   // Standard salary component splits based on structure
   let basicNominal = 0;
   let hraNominal = 0;

@@ -212,7 +212,7 @@ export default function PublicCareersPage() {
           Build the Future of Enterprise AI & Automation
         </h1>
         <p className="text-slate-400 text-sm max-w-xl mx-auto leading-relaxed">
-          Join our high-velocity engineering team designing next-generation HRMS, financial payroll engines, and distributed intelligence architectures.
+          Join our high-velocity engineering team designing next-generation HR platforms, financial payroll engines, and distributed intelligence architectures.
         </p>
 
         {/* Search Bar */}

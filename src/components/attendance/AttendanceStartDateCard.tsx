@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { CalendarCheck, Check, AlertCircle } from 'lucide-react';
 
 /**
- * HR / owner setting: the day the company started using the HRMS for attendance.
+ * HR / owner setting: the day the company started using MeritSpring for attendance.
  * No one is marked Absent before it (Absent days count as loss of pay in payroll).
  */
 export function AttendanceStartDateCard() {
@@ -58,7 +58,7 @@ export function AttendanceStartDateCard() {
         <div>
           <div className="text-sm font-semibold text-slate-900">Attendance start date</div>
           <div className="text-xs text-slate-500">
-            The day your company started using the HRMS for attendance. Nobody is marked <strong>Absent</strong> before it, so
+            The day your company started using MeritSpring for attendance. Nobody is marked <strong>Absent</strong> before it, so
             payroll does not count those days as loss of pay.{' '}
             {saved ? <>Current: <strong>{saved}</strong>.</> : <span className="text-amber-700 font-medium">Not set yet.</span>}
           </div>

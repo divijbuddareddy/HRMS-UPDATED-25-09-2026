@@ -203,8 +203,15 @@ export default function PayrollPage() {
     // Draft runs (no payslip yet): preview PDF from the run data, without sample fallbacks.
     const earningsBreakdown = JSON.parse(item.earningsBreakdown || '{}');
     const deductionsBreakdown = JSON.parse(item.deductionsBreakdown || '{}');
+    // Same header as published payslips. Only payroll managers can read the branding.
+    const branding = await fetch('/api/payroll/branding')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.branding)
+      .catch(() => null);
     downloadPayslipPDF({
-      companyName: user?.tenantName || '',
+      companyName: item.employee?.legalEntity?.name || user?.tenantName || '',
+      companyAddress: branding?.address || undefined,
+      logoDataUrl: branding?.logoDataUrl || undefined,
       payslipNumber: item.payslip?.payslipNumber || `PS-${selectedRun?.cycle?.year || runYear}${String(selectedRun?.cycle?.month || runMonth).padStart(2, '0')}-${item.employee?.employeeCode}`,
       month: selectedRun?.cycle?.month || runMonth,
       year: selectedRun?.cycle?.year || runYear,
@@ -215,6 +222,13 @@ export default function PayrollPage() {
         designation: item.employee?.designation?.title,
         department: item.employee?.department?.name,
         taxRegime: item.taxRegime,
+        location: item.employee?.branchLocation?.city,
+        dateOfJoining: item.employee?.joiningDate ? new Date(item.employee.joiningDate).toLocaleDateString('en-IN') : undefined,
+        bankName: item.employee?.bank?.bankName,
+        accountNumber: item.employee?.bank?.accountNumber,
+        ifscCode: item.employee?.bank?.ifscCode,
+        accountHolderName: item.employee?.bank?.accountHolderName,
+        branchName: item.employee?.bank?.branchName || undefined,
       },
       payableDays: item.payableDays,
       lopDays: item.lopDays || 0,
