@@ -1,3 +1,4 @@
+import { holidaysForEmployee } from '@/lib/holidays';
 import { prisma } from "../prisma";
 import { generatePayslipPDF } from "./payslip-pdf";
 import { getPayslipBranding } from "./branding";
@@ -73,10 +74,7 @@ export async function renderPayslipPdf(payslip: NonNullable<Awaited<ReturnType<t
         },
         include: { leaveType: true },
       }),
-      prisma.holiday.findMany({
-        where: { tenantId: payslip.tenantId, date: { gte: monthStart, lte: monthEnd } },
-        select: { date: true },
-      }),
+      holidaysForEmployee(payslip.tenantId, payslip.employeeId, monthStart, monthEnd),
     ]);
 
     return generatePayslipPDF({
