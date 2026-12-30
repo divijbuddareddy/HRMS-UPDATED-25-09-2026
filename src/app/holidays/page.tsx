@@ -14,6 +14,9 @@ type HolidayItem = {
   isOptional: boolean;
   branchLocationId: string | null;
   branchLocation?: { id: string; name: string } | null;
+  picked: boolean;
+  blockReason: string | null;
+  pickedBy: string[];
 };
 
 type BranchOption = { id: string; name: string };
@@ -28,6 +31,8 @@ export default function HolidaysPage() {
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [optionalLimit, setOptionalLimit] = useState<number | null>(null);
+  const [canPick, setCanPick] = useState(false);
 
   // Add form
   const [newName, setNewName] = useState('');
@@ -53,6 +58,8 @@ export default function HolidaysPage() {
       const hData = await hRes.json();
       if (!hRes.ok) throw new Error(hData.error || 'Could not load holidays');
       setHolidays(hData.holidays || []);
+      setOptionalLimit(hData.optionalLimit ?? null);
+      setCanPick(!!hData.canPick);
 
       if (oRes && oRes.ok) {
         const oData = await oRes.json();
@@ -102,7 +109,7 @@ export default function HolidaysPage() {
   const startEdit = (h: HolidayItem) => {
     setEditingId(h.id);
     setEditName(h.name);
-    setEditDate(h.date.slice(0, 10));
+    setEditDate(format(new Date(h.date), 'yyyy-MM-dd'));
     setEditOptional(h.isOptional);
     setEditBranchId(h.branchLocationId || '');
   };
@@ -150,6 +157,29 @@ export default function HolidaysPage() {
     }
   };
 
+  const handlePick = async (h: HolidayItem) => {
+    setMsg(null);
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/holidays/${h.id}/pick`, { method: h.picked ? 'DELETE' : 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to update your selection');
+      setMsg({ ok: true, text: h.picked ? `Removed "${h.name}".` : `Picked "${h.name}".` });
+      await load();
+    } catch (e: any) {
+      setMsg({ ok: false, text: e.message || 'Failed to update your selection' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Picks are limited per calendar year.
+  const usedIn = (year: number) =>
+    holidays.filter((h) => h.isOptional && h.picked && new Date(h.date).getFullYear() === year).length;
+  const optionalYears = Array.from(
+    new Set(holidays.filter((h) => h.isOptional).map((h) => new Date(h.date).getFullYear()))
+  );
+
   const currentYear = new Date().getFullYear();
   const years = [String(currentYear - 1), String(currentYear), String(currentYear + 1), 'ALL'];
 
@@ -196,6 +226,14 @@ export default function HolidaysPage() {
           >
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{msg.text}</span>
+          </div>
+        )}
+
+        {canPick && optionalLimit !== null && optionalYears.length > 0 && (
+          <div className="p-3 rounded-xl border border-amber-200 bg-amber-50 text-sm text-amber-800">
+            You can pick {optionalLimit} optional holidays in a year. Used:{' '}
+            {optionalYears.map((y) => `${usedIn(y)} of ${optionalLimit} (${y})`).join(', ')}. You can change a pick
+            until the day before the holiday.
           </div>
         )}
 
@@ -328,6 +366,31 @@ export default function HolidaysPage() {
                             >
                               {h.isOptional ? 'Optional' : 'Public'}
                             </span>
+                          )}
+                          {!isEditing && h.isOptional && optionalLimit !== null && (
+                            <div className="mt-1.5 space-y-1">
+                              {canPick &&
+                                (h.blockReason ? (
+                                  <div className="text-xs text-slate-400">
+                                    {h.picked ? 'Picked' : h.blockReason}
+                                  </div>
+                                ) : (
+                                  <button
+                                    onClick={() => handlePick(h)}
+                                    disabled={busy || (!h.picked && usedIn(dt.getFullYear()) >= optionalLimit)}
+                                    className={`px-2.5 py-1 rounded-lg text-xs font-medium disabled:opacity-40 ${
+                                      h.picked
+                                        ? 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                        : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                                    }`}
+                                  >
+                                    {h.picked ? 'Remove my pick' : 'Pick'}
+                                  </button>
+                                ))}
+                              {canManage && h.pickedBy.length > 0 && (
+                                <div className="text-xs text-slate-500">Picked by: {h.pickedBy.join(', ')}</div>
+                              )}
+                            </div>
                           )}
                         </td>
                         <td className="py-3 px-4 text-slate-600">

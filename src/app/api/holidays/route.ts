@@ -4,6 +4,7 @@ import { getAuthenticatedUser } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 import { can, forbidden } from '@/lib/access';
 import { createAuditLog } from '@/lib/audit';
+import { applicableHolidays, getOptionalHolidayLimit, pickBlockReason } from '@/lib/holidays';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -33,13 +34,22 @@ export async function GET(req: NextRequest) {
       };
     }
 
-    const [holidays, nextHoliday] = await Promise.all([
+    const [limit, employee] = await Promise.all([
+      getOptionalHolidayLimit(user.tenantId),
+      prisma.employee.findFirst({ where: { userId: user.userId, tenantId: user.tenantId }, select: { id: true } }),
+    ]);
+    const picks = employee
+      ? await prisma.holidayOptIn.findMany({ where: { employeeId: employee.id }, select: { holidayId: true } })
+      : [];
+    const pickedIds = new Set(picks.map((p) => p.holidayId));
+
+    const [holidays, upcomingHolidays] = await Promise.all([
       prisma.holiday.findMany({
         where,
         include: { branchLocation: { select: { id: true, name: true } } },
         orderBy: { date: 'asc' },
       }),
-      prisma.holiday.findFirst({
+      prisma.holiday.findMany({
         where: {
           tenantId: user.tenantId,
           date: { gte: startOfDay(new Date()) },
@@ -49,7 +59,31 @@ export async function GET(req: NextRequest) {
       }),
     ]);
 
-    return NextResponse.json({ holidays, nextHoliday });
+    const nextHoliday = applicableHolidays(upcomingHolidays, limit, pickedIds)[0] || null;
+
+    // HR sees who picked each optional holiday.
+    const pickedBy: Record<string, string[]> = {};
+    if (limit !== null && (can(user, 'org:manage') || can(user, 'leave:configure'))) {
+      const all = await prisma.holidayOptIn.findMany({
+        where: { tenantId: user.tenantId },
+        select: { holidayId: true, employee: { select: { firstName: true, lastName: true } } },
+      });
+      for (const p of all) {
+        (pickedBy[p.holidayId] ||= []).push(`${p.employee.firstName} ${p.employee.lastName}`.trim());
+      }
+    }
+
+    return NextResponse.json({
+      holidays: holidays.map((h) => ({
+        ...h,
+        picked: pickedIds.has(h.id),
+        blockReason: h.isOptional ? pickBlockReason(h) : null,
+        pickedBy: pickedBy[h.id]?.sort() || [],
+      })),
+      nextHoliday,
+      optionalLimit: limit,
+      canPick: limit !== null && !!employee,
+    });
   } catch (error: any) {
     return NextResponse.json({ error: error.message || 'Failed to load holidays' }, { status: 500 });
   }

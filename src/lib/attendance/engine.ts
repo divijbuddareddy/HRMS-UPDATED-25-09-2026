@@ -1,3 +1,4 @@
+import { holidaysForEmployee } from '@/lib/holidays';
 import { prisma } from '../prisma';
 import { AuthUser } from '../types';
 import { createAuditLog } from '../audit';
@@ -134,12 +135,7 @@ export async function processDailyAttendanceRecord(
   }
 
   // Check if holiday
-  const holiday = await prisma.holiday.findFirst({
-    where: {
-      tenantId,
-      date: { gte: dayStart, lte: dayEnd },
-    },
-  });
+  const [holiday] = await holidaysForEmployee(tenantId, employeeId, dayStart, dayEnd);
 
   // Check if approved leave exists
   const approvedLeave = await prisma.leaveRequest.findFirst({

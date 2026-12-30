@@ -287,6 +287,7 @@ model Employee {
   grade              Grade?          @relation(fields: [gradeId], references: [id], onDelete: SetNull)
   reportingManager   Employee?       @relation("ManagerReports", fields: [reportingManagerId], references: [id], onDelete: SetNull)
   directReports      Employee[]      @relation("ManagerReports")
+  holidayOptIns      HolidayOptIn[]
 
   identity           EmployeeIdentity?
   bank               EmployeeBank?
@@ -422,8 +423,24 @@ model Holiday {
 
   tenant           Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   branchLocation   BranchLocation? @relation(fields: [branchLocationId], references: [id], onDelete: SetNull)
+  optIns           HolidayOptIn[]
 
   @@unique([tenantId, date, name])
+}
+
+// Optional holidays an employee has chosen to take
+model HolidayOptIn {
+  id         String   @id @default(uuid())
+  tenantId   String
+  employeeId String
+  holidayId  String
+  createdAt  DateTime @default(now())
+
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  holiday    Holiday  @relation(fields: [holidayId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, holidayId])
+  @@index([tenantId])
 }
 
 model RawAttendancePunch {

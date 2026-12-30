@@ -13,7 +13,7 @@ describe('LOP rules', () => {
   beforeEach(() => {
     db.employee = { findUnique: vi.fn().mockResolvedValue({ id: 'e1' }), findMany: vi.fn().mockResolvedValue([{ id: 'e1' }]) };
     db.shiftPolicy = { findFirst: vi.fn().mockResolvedValue({ id: 's', startTime: '10:00', endTime: '18:00', graceMinutes: 15 }) };
-    db.holiday = { findFirst: vi.fn().mockResolvedValue(null) };
+    db.holiday = { findMany: vi.fn().mockResolvedValue([]) };
     db.leaveRequest = { findFirst: vi.fn().mockResolvedValue({ isHalfDay: false, leaveType: { isPaid: false } }) };
     db.rawAttendancePunch = { findMany: vi.fn().mockResolvedValue([]) };
     db.dailyAttendanceRecord = { findUnique: vi.fn().mockResolvedValue(null), upsert: vi.fn(async (a: any) => a.create) };
@@ -50,6 +50,7 @@ describe('Half-day paid leave', () => {
     db.dailyAttendanceRecord = { findMany: vi.fn().mockResolvedValue([{ date: day, status: 'HALF_DAY', ...record }]) };
     db.leaveRequest = { findMany: vi.fn().mockResolvedValue([{ isHalfDay: true, startDate: day, totalDays: 0.5 }]) };
     db.taxDeclaration = { findFirst: vi.fn().mockResolvedValue(null) };
+    db.tenant = { findUnique: vi.fn().mockResolvedValue(null) };
     db.exitRequest = { findFirst: vi.fn().mockResolvedValue(null) };
     vi.mocked(salaryForPeriod).mockResolvedValue({
       ctc: 120000, taxRegime: 'NEW', structure: { components: [] }, employee: { joiningDate: new Date(2026, 0, 1) },
