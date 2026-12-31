@@ -24,6 +24,13 @@ const hasCoords = (p: { latitude?: number | null; longitude?: number | null } | 
 /** Inside / outside office badge for one punch. */
 export function PunchLocationStatus({ punch }: { punch: PunchWithLocation }) {
   const s = punch.verificationStatus;
+  if (s === 'AUTO_CLOCK_OUT') {
+    return (
+      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+        Auto clock-out
+      </span>
+    );
+  }
   if (!hasCoords(punch)) {
     return (
       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">

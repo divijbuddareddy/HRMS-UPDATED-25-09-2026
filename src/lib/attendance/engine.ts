@@ -4,6 +4,7 @@ import { AuthUser } from '../types';
 import { createAuditLog } from '../audit';
 import { startOfDay, endOfDay, differenceInMinutes, parse, format, subDays } from 'date-fns';
 import { getAttendanceStartDate } from './settings';
+import { AUTO_CLOCK_OUT, autoClockOutAt, autoClockOutRule } from './auto-clock-out';
 
 // Office hours: 10:00 AM - 6:00 PM, no grace period.
 export const DEFAULT_SHIFT = { startTime: '10:00', endTime: '18:00', graceMinutes: 0 };
@@ -415,12 +416,57 @@ export async function approveAttendanceRegularization(params: {
 const ATTENDANCE_STATUSES = ['ACTIVE', 'PROBATION', 'CONFIRMED', 'NOTICE', 'TRANSFERRED'];
 
 /**
+ * Records a clock-out for every open day of companies with automatic clock-out (see auto-clock-out.ts).
+ * Safe to run repeatedly: a day that has any clock-out is skipped.
+ */
+export async function applyAutoClockOut(now = new Date()) {
+  let closed = 0;
+  const tenants = await prisma.tenant.findMany({ select: { id: true, settings: true } });
+  for (const tenant of tenants) {
+    const rule = autoClockOutRule(tenant.settings);
+    if (!rule) continue;
+    const punches = await prisma.rawAttendancePunch.findMany({
+      where: { tenantId: tenant.id, punchTimestamp: { gte: startOfDay(new Date(`${rule.from}T00:00:00`)), lte: now } },
+      orderBy: { punchTimestamp: 'asc' },
+      select: { employeeId: true, punchType: true, punchTimestamp: true },
+    });
+    const days = new Map<string, { employeeId: string; checkIn?: Date; checkedOut: boolean }>();
+    for (const p of punches) {
+      const key = `${p.employeeId}|${format(p.punchTimestamp, 'yyyy-MM-dd')}`;
+      const day = days.get(key) || { employeeId: p.employeeId, checkedOut: false };
+      if (p.punchType === 'CHECK_IN') day.checkIn ||= p.punchTimestamp;
+      else day.checkedOut = true;
+      days.set(key, day);
+    }
+    for (const day of days.values()) {
+      if (!day.checkIn || day.checkedOut) continue;
+      const at = autoClockOutAt(day.checkIn, rule.time, now);
+      if (!at) continue;
+      await prisma.rawAttendancePunch.create({
+        data: {
+          tenantId: tenant.id,
+          employeeId: day.employeeId,
+          punchTimestamp: at,
+          punchType: 'CHECK_OUT',
+          deviceType: 'AUTO',
+          verificationStatus: AUTO_CLOCK_OUT,
+        },
+      });
+      await processDailyAttendanceRecord(tenant.id, day.employeeId, at);
+      closed += 1;
+    }
+  }
+  return closed;
+}
+
+/**
  * Closes past days: for every working employee with a login, (re)computes each day from
  * `daysBack` days ago up to yesterday. Days with no punches, or with a clock-in but no clock-out,
  * become ABSENT; weekends / holidays / approved leave keep their own status. Regularized days are
  * left untouched. Safe to run repeatedly.
  */
 export async function finalizeAttendance(daysBack = 7) {
+  const autoClockOuts = await applyAutoClockOut();
   const today = startOfDay(new Date());
   const employees = await prisma.employee.findMany({
     where: { userId: { not: null }, status: { in: ATTENDANCE_STATUSES } },
@@ -443,5 +489,5 @@ export async function finalizeAttendance(daysBack = 7) {
       if (rec?.status === 'ABSENT') absent += 1;
     }
   }
-  return { employees: employees.length, daysProcessed: processed, absentDays: absent };
+  return { employees: employees.length, daysProcessed: processed, absentDays: absent, autoClockOuts };
 }
