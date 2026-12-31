@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
     ]);
 
     const hasCheckedIn = rawPunches.some((p) => p.punchType === 'CHECK_IN');
-    const hasCheckedOut = rawPunches.some((p) => p.punchType === 'CHECK_OUT');
+    const hasCheckedOut = rawPunches.some((p) => p.punchType === 'CHECK_OUT' && p.deviceType !== 'AUTO');
 
     return NextResponse.json({
       todayRecord,
@@ -93,10 +93,10 @@ export async function POST(req: NextRequest) {
         employeeId: targetEmployeeId,
         punchTimestamp: { gte: startOfDay(new Date()), lte: endOfDay(new Date()) },
       },
-      select: { punchType: true },
+      select: { punchType: true, deviceType: true },
     });
     const checkedIn = todayPunches.some((p) => p.punchType === 'CHECK_IN');
-    const checkedOut = todayPunches.some((p) => p.punchType === 'CHECK_OUT');
+    const checkedOut = todayPunches.some((p) => p.punchType === 'CHECK_OUT' && p.deviceType !== 'AUTO');
     if (punchType === 'CHECK_IN' && checkedIn) {
       return NextResponse.json({ error: 'You have already clocked in today.' }, { status: 409 });
     }
