@@ -40,12 +40,12 @@ export function HolidayFileCard({ year, onImported }: { year: string; onImported
         <div>
           <h2 className="text-sm font-semibold text-slate-800">Import holidays</h2>
           <p className="text-xs text-slate-500">
-            Download the file, edit it in Excel, save it as CSV and upload it. Removing a row does not delete a holiday.
+            Download the sample CSV, edit it in Excel, save it as CSV and upload it. Removing a row does not delete a holiday.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <a href={`/api/holidays/file?year=${year}`} download className={`${button} border border-slate-200 text-slate-700 hover:bg-slate-50`}>
-            <Download className="h-4 w-4" /> Download
+            <Download className="h-4 w-4" /> Download sample CSV
           </a>
           <label className={`${button} bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer ${busy ? 'opacity-50' : ''}`}>
             <Upload className="h-4 w-4" /> {busy ? 'Uploading...' : 'Upload'}
