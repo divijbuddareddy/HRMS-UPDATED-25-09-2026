@@ -38,6 +38,7 @@ import { format, startOfMonth, endOfMonth } from 'date-fns';
 import { getPunchLocation, LocationError } from '@/lib/geo';
 import { PunchLocation, PunchLocationStatus, LocationRequirementNote } from '@/components/attendance/PunchLocation';
 import { AttendanceStartDateCard } from '@/components/attendance/AttendanceStartDateCard';
+import { AttendanceDownloadCard } from '@/components/attendance/AttendanceDownloadCard';
 import { can as canDo } from '@/lib/access-policy';
 
 interface IoTTerminal {
@@ -458,6 +459,7 @@ export default function AttendancePage() {
     >
       <div className="space-y-6">
         {canDo(user, 'attendance:manage') && <AttendanceStartDateCard />}
+        {canDo(user, 'attendance:manage') && <AttendanceDownloadCard />}
 
         {/* Top Header & Live Terminal Status Bar */}
         <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-3xl p-6 text-white border border-slate-700 shadow-xl relative overflow-hidden">
