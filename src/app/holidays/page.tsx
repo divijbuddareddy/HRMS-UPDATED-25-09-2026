@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { DashboardLayout } from '@/components/DashboardLayout';
+import { HolidayFileCard } from '@/components/holidays/HolidayFileCard';
 import { useAuth } from '@/context/AuthContext';
 import { can } from '@/lib/access-policy';
 import { format } from 'date-fns';
@@ -236,6 +237,8 @@ export default function HolidaysPage() {
             until the day before the holiday.
           </div>
         )}
+
+        {canManage && <HolidayFileCard year={yearFilter} onImported={load} />}
 
         {canManage && (
           <form onSubmit={handleAdd} className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
